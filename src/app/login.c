@@ -63,7 +63,7 @@ int main()
     setenv("USER", pwd->pw_name, 1);
     setenv("HOME", pwd->pw_dir, 1);
     setenv("SHELL", pwd->pw_shell, 1);
-    setenv("PATH", "/bin", 1);
+    setenv("PATH", "/bin:/sbin:/usr/bin", 1);
 
     setgid(pwd->pw_uid);
     setuid(pwd->pw_uid);

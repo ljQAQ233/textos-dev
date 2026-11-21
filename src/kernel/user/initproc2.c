@@ -44,7 +44,7 @@ static void run_init(char *init)
     char *envp[] = {
         "HOME=/",
         "TERM=linux",
-        "PATH=/bin",
+        "PATH=/bin:/sbin:/usr/bin",
     };
     sys_execve(argv[0], argv, envp);
 }
