@@ -18,7 +18,3 @@ sockop_t *sockop_get(int type)
 
 #include <textos/fs.h>
 #include <textos/net/socket.h>
-
-// iovec support
-// NOTE: only one-member iovec is allowed now
-

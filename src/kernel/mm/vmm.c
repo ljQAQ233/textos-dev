@@ -59,5 +59,3 @@ void vmm_allocpv(size_t num, addr_t *va, addr_t *pa)
     *va = vp;
     *pa = pp;
 }
-
-/* TODO: Design memory space and set up VMM */

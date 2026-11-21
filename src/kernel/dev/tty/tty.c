@@ -3,8 +3,6 @@
  *
  * HACK: stop
  * TODO: TCSADRAIN / TCSAFLUSH
- * TODO: linked with kbd
- * TODO: linked with console / get ttys separated (multi-tty)
  */
 #define _GNU_SOURCE
 #include <textos/dev.h>

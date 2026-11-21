@@ -886,7 +886,6 @@ __SYSCALL_DEFINE5(int, select, int, nfds, fd_set *, readfds, fd_set *, writefds,
     } else {
         // POSIX: If the timeout argument points to an object of type struct
         // timeval whose members are 0, select() does not block.
-        // TODO: tty cannot end send poll
         inf = 1;
     }
     ret = poll64(pfds, pfds_nfds, inf, ms);
