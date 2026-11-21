@@ -28,6 +28,7 @@
   - [x] boot arguments
   - [ ] cmd line args
 - [x] multiboot
+  - [x] cmd line args
 - [ ] multiboot2
 
 ---
@@ -37,7 +38,7 @@
   - [ ] 虚拟内存管理
     - [ ] mmap
       - [x] 懒加载
-      - [ ] 写时复制
+      - [x] 写时复制
   - [x] 内核堆内存管理
   - [x] 内核重映射
 
@@ -53,6 +54,7 @@
   - TODOS
     - [x] **readlink**
     - [ ] **rmdir**
+    - [ ] **add sockfs**
     - [ ] rename
     - [ ] pselect
     - [x] select
@@ -69,6 +71,8 @@
     - [x] CSI
   - [ ] tty
     - [x] simple tty driver
+    - [x] console
+    - [x] tty
     - [x] tty1
     - [x] ttySx
     - [ ] ptmx
@@ -78,12 +82,12 @@
   - [ ] AHCI / SATA
     - [x] detect
   - [x] E1000 网卡
-  - [x] RTL8139 网卡
+  - [ ] RTL8139 网卡
   - [x] FPU 协处理器
   - 虚拟设备
     - [ ] mem
     - [x] zero
-    - [x] null 
+    - [x] null
     - [x] full
     - [ ] port
   - [x] acpi / lai
