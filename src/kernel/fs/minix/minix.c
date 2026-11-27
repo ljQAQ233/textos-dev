@@ -827,14 +827,14 @@ static int minix_readdir(node_t *dir, dirctx_t *ctx)
 
     superblk_t *sb = dir->sb;
     minix_inode_t *mdir = dir->pdata;
-    uint zmax = mdir->size / BLKSZ;
+    uint zmax = DIV_ROUND_UP(mdir->size, BLKSZ);
     uint emax = mdir->size / sizeof(minix_direct_t) % direnr_perblk;
     uint zidx = ctx->pos / direnr_perblk;
     uint eidx = ctx->pos % direnr_perblk;
-    for (; zidx <= zmax; zidx++) {
+    for (; zidx < zmax; zidx++) {
         buffer_t *blk = minix_zget(sb, (mzone_t *)mdir->zone, zidx);
         minix_direct_t *ent = blk->blk;
-        for (; eidx < (zidx != zmax ? direnr_perblk : emax); eidx++) {
+        for (; eidx < (zidx + 1 != zmax ? direnr_perblk : emax); eidx++) {
             minix_direct_t *ptr = &ent[eidx];
             minix_inode_t *iptr = minix_iget(sb, ptr->ino);
             if (!ptr->ino) continue;
@@ -908,6 +908,8 @@ superblk_t *MINIX_INIT(devst_t *dev, buffer_t *blk)
         unsigned long long blocks =
             minix_inode(msb) + DIV_ROUND_UP(msb->inodes, nodenr_perblk);
         msb->firstdatazone = DIV_ROUND_UP(blocks, msb->v0_zone_size);
+    } else {
+        msb->firstdatazone = msb->firstdatazone_old;
     }
 #endif
 
