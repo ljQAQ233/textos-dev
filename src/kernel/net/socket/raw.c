@@ -41,6 +41,7 @@ static int raw_socket(socket_t *s)
 
     raw_t *r;
     r = s->pri = malloc(sizeof(raw_t));
+    r->nif = nif_find_default();
     r->hdrincl = false; // iphdr not provided by user
     memset(r->laddr, 0, sizeof(r->laddr));
     memset(r->raddr, 0, sizeof(r->raddr));
