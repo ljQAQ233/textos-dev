@@ -26,3 +26,5 @@ SRCS += fs/phy/fat32.c
 SRCS += fs/minix/dispatch.c
 SRCS += fs/minix/minix.c
 SRCS += fs/minix/minix3.c
+
+SRCS += fs/sockfs/sockfs.c

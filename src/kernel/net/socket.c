@@ -3,6 +3,7 @@
 #include <textos/errno.h>
 #include <textos/syscall.h>
 #include <textos/net/socket.h>
+#include <textos/fs/sockfs.h>
 
 #include "socket/inter.h"
 
@@ -23,12 +24,12 @@ int socket_makefd(socket_t *socket)
     if (file_get(&fd, &file, 0) < 0)
         return fd;
     
-    // TODO: bind fs for fstat support
     sockn = malloc(sizeof(node_t));
     sockn->name = "socket";
     sockn->pdata = socket;
     sockn->opts = &__socket_opts;
     sockn->mode = S_IFSOCK | 0777;
+    sockfs_add_node(sockn);
 
     file->node = sockn;
     file->flgs = O_RDWR;
@@ -45,11 +46,9 @@ __SYSCALL_DEFINE3(int, socket, int, domain, int, type, int, proto)
     socket_t *socket;
 
     int socktype = SOCK_T_NONE;
-    switch (domain)
-    {
+    switch (domain) {
     case AF_INET:
-        switch (type)
-        {
+        switch (type) {
         case SOCK_RAW:
             socktype = SOCK_T_RAW;
             break;
@@ -83,7 +82,7 @@ __SYSCALL_DEFINE3(int, socket, int, domain, int, type, int, proto)
     socket->domain = domain;
     socket->type = type;
     socket->proto = proto;
-    
+
     socket->socktype = socktype;
     socket->op = sockop_get(socktype);
     socket->op->socket(socket);
@@ -125,14 +124,16 @@ __SYSCALL_DEFINE2(int, shutdown, int, fd, int, how)
     return s->op->shutdown(s, how);
 }
 
-__SYSCALL_DEFINE3(int, getsockname, int, fd, sockaddr_t *, addr, socklen_t *, len)
+__SYSCALL_DEFINE3(int, getsockname, int, fd, sockaddr_t *, addr, socklen_t *,
+                  len)
 {
     socket_t *s = socket_get(fd);
     if (!s) return -ENOTSOCK;
     return s->op->getsockname(s, addr, len);
 }
 
-__SYSCALL_DEFINE3(int, getpeername, int, fd, sockaddr_t *, addr, socklen_t *, len)
+__SYSCALL_DEFINE3(int, getpeername, int, fd, sockaddr_t *, addr, socklen_t *,
+                  len)
 {
     socket_t *s = socket_get(fd);
     if (!s) return -ENOTSOCK;
@@ -153,37 +154,35 @@ __SYSCALL_DEFINE3(ssize_t, recvmsg, int, fd, msghdr_t *, msg, int, flags)
     return s->op->recvmsg(s, msg, flags);
 }
 
-__SYSCALL_DEFINE6(ssize_t, sendto,
-    int, fd, void *, buf, size_t, len,
-    int, flags, sockaddr_t *, dst, socklen_t, dlen)
+__SYSCALL_DEFINE6(ssize_t, sendto, int, fd, void *, buf, size_t, len, int,
+                  flags, sockaddr_t *, dst, socklen_t, dlen)
 {
     msghdr_t msg = {
         .name = dst,
         .namelen = dlen,
-        .iov = &(iovec_t) {
-            .iov_base = buf,
-            .iov_len = len,
-        },
+        .iov =
+            &(iovec_t){
+                .iov_base = buf,
+                .iov_len = len,
+            },
         .iovlen = 1,
     };
-
     return sendmsg(fd, &msg, flags);
 }
 
-__SYSCALL_DEFINE6(ssize_t, recvfrom,
-    int, fd, void *, buf, size_t, len,
-    int, flags, sockaddr_t *, src, socklen_t *, slen)
+__SYSCALL_DEFINE6(ssize_t, recvfrom, int, fd, void *, buf, size_t, len, int,
+                  flags, sockaddr_t *, src, socklen_t *, slen)
 {
     msghdr_t msg = {
         .name = src,
         .namelen = *slen,
-        .iov = &(iovec_t) {
-            .iov_base = buf,
-            .iov_len = len,
-        },
+        .iov =
+            &(iovec_t){
+                .iov_base = buf,
+                .iov_len = len,
+            },
         .iovlen = 1,
     };
-
     int ret = recvmsg(fd, &msg, flags);
     *slen = msg.namelen;
     return ret;

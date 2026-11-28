@@ -11,6 +11,7 @@ extern bool __vfs_rootset(node_t *root);
 
 extern node_t *__fs_init_tmpfs();
 extern node_t *__fs_init_procfs();
+extern node_t *__fs_init_sockfs();
 
 static devst_t *lookup_fakepath(const char *fake)
 {
@@ -44,4 +45,5 @@ void initproc_mnt()
     vfs_mount_to("/proc", __fs_init_procfs(),
                  S_IFDIR | S_IRGRP | S_IXGRP | S_IRUSR | S_IXUSR | S_IROTH |
                      S_IXOTH);
+    __fs_init_sockfs();
 }
