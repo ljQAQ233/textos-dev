@@ -494,6 +494,7 @@ static node_t *minix_nodeget(superblk_t *sb, minix_inode_t *mi, mino_t ino,
     node->gid = mi->gid;
     node->mode = mi->mode;
     node->atime = node->mtime = node->ctime = mi->mtime;
+    node->nlink = mi->nlinks;
     node->dev = makedev(sb->dev->major, sb->dev->minor);
     node->rdev = minix_isdev(mi->mode) ? minix_dev_parse(mi->zone[0]) : NODEV;
     node->mount = NULL;

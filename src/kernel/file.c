@@ -441,7 +441,7 @@ static void fillsb(node_t *node, struct stat *sb)
 {
     sb->st_dev = node->dev;
     sb->st_ino = node->ino;
-    sb->st_nlink = 1; // TODO
+    sb->st_nlink = node->nlink;
     sb->st_mode = node->mode;
     sb->st_uid = node->uid;
     sb->st_gid = node->gid;

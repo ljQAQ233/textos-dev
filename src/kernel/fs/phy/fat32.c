@@ -621,6 +621,7 @@ static node_t *analyse_entry(superblk_t *sb, stack_t *stk, unsigned *clst)
     n->atime = parse_time(main->access_date, fat_time_null);
     n->mtime = parse_time(main->write_date, main->write_tm);
     n->ctime = n->mtime; // fat doesn't support ctime natively
+    n->nlink = 1;
 
     return n;
 }
@@ -800,6 +801,7 @@ make:
     }
     make_time(target->atime, &sent->access_date, NULL);
     make_time(target->mtime, &sent->write_date, &sent->write_tm);
+    target->nlink = 1;
     return stk;
 }
 
@@ -1741,6 +1743,7 @@ superblk_t *__fs_init_fat32(devst_t *dev)
     node->gid = 0;
     node->mode = S_IFDIR | 0755;
     node->atime = node->mtime = node->ctime = arch_time_now();
+    node->nlink = 1;
     node->dev = makedev(dev->major, dev->minor);
     node->rdev = NODEV;
     node->mount = NULL;

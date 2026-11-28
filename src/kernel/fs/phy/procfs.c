@@ -248,9 +248,8 @@ static node_t *procfs_nodeget(proc_entry_t *ent)
     node->mode = ent->mode;
     node->siz = 0;
     node->ino = ent->ino;
-    node->atime = arch_time_now();
-    node->mtime = arch_time_now();
-    node->ctime = arch_time_now();
+    node->atime = node->mtime = node->ctime = arch_time_now();
+    node->nlink = 1;
     node->parent = NULL;
     node->child = NULL;
     node->next = NULL;

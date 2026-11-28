@@ -63,6 +63,7 @@ static node_t *tmpfs_nodenew(superblk_t *sb, const char *name, mode_t mode,
     chd->gid = task_current()->egid;
     chd->mode = mode & ~task_current()->umask;
     chd->atime = chd->mtime = chd->ctime = arch_time_now();
+    chd->nlink = 1;
     chd->dev = makedev(ma, mi);
     chd->rdev = rdev;
     chd->mount = NULL;

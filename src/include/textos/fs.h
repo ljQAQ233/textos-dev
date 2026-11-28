@@ -102,6 +102,7 @@ struct node
     time_t atime;
     time_t mtime;
     time_t ctime;
+    nlink_t nlink;
 
     dev_t dev;
     dev_t rdev;
