@@ -21,6 +21,7 @@ typedef struct proc_opts
     int (*readdir)(struct proc_entry *this, dirctx_t *ctx, int relative_pos);
     int (*seekdir)(struct proc_entry *this, dirctx_t *ctx,
                    size_t *relative_pos);
+    int (*dyndirs)(struct proc_entry *this);
     void *(*mmap)(struct proc_entry *this, vm_region_t *vm);
 } proc_opts_t;
 

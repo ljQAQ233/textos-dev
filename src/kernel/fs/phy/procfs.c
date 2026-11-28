@@ -64,12 +64,15 @@
 
 static proc_opts_t def_op;
 
-#define goto_if(cond, label) do { if (cond) goto label; } while (0)
+#define goto_if(cond, label)  \
+    do {                      \
+        if (cond) goto label; \
+    } while (0)
 
-bool procfs_dir_emit(dirctx_t *ctx, const char *name, size_t len, u64 ino, unsigned type)
+bool procfs_dir_emit(dirctx_t *ctx, const char *name, size_t len, u64 ino,
+                     unsigned type)
 {
-    if (dir_emit(ctx, name, len, ino, type))
-    {
+    if (dir_emit(ctx, name, len, ino, type)) {
         ctx->pos++;
         return true;
     }
@@ -78,8 +81,8 @@ bool procfs_dir_emit(dirctx_t *ctx, const char *name, size_t len, u64 ino, unsig
 
 static bool procfs_dir_emit_ent(dirctx_t *ctx, proc_entry_t *ent)
 {
-    if (dir_emit(ctx, ent->name, strlen(ent->name), 0, dir_get_type(ent->mode)))
-    {
+    if (dir_emit(ctx, ent->name, strlen(ent->name), 0,
+                 dir_get_type(ent->mode))) {
         ctx->pos++;
         return true;
     }
@@ -90,26 +93,54 @@ static u64 __procfs_ino = 1;
 static superblk_t __procfs_super;
 static proc_entry_t __procfs_root;
 
-#define proc_foreach(ent) \
-    for (proc_entry_t *ptr = ent ; ptr ; ptr = ptr->next)
+#define proc_foreach(ent) for (proc_entry_t *ptr = ent; ptr; ptr = ptr->next)
 
 proc_entry_t *proc_ent_find(proc_entry_t *dir, const char *name)
 {
-    proc_foreach(dir->subdir) {
-        if (strcmp(ptr->name, name) == 0)
-            return ptr;
+    proc_foreach(dir->subdir)
+    {
+        if (strcmp(ptr->name, name) == 0) return ptr;
     }
     return NULL;
 }
 
-int proc_ent_count(proc_entry_t *dir)
+int proc_count_ent(proc_entry_t *dir)
 {
     int count = 0;
-    proc_foreach(dir->subdir) {
+    proc_foreach(dir->subdir)
+    {
         count++;
     }
     return count;
 }
+
+int proc_count_dir(proc_entry_t *dir)
+{
+    int count = 0;
+    proc_foreach(dir->subdir)
+    {
+        if (S_ISDIR(ptr->mode)) count++;
+    }
+    return count;
+}
+
+int proc_count_dyndir(proc_entry_t *dir)
+{
+    return dir->op->dyndirs(dir);
+}
+
+nlink_t proc_count_nlink(proc_entry_t *ent)
+{
+    if (S_ISDIR(ent->mode)) {
+        // ent -> ino
+        // ent/. -> ino
+        // ent/A/.. -> ino
+        // ent/B/.. -> ino
+        return 2 + proc_count_dir(ent) + proc_count_dyndir(ent);
+    }
+    return 1;
+}
+
 
 static int proc_name_chk(char *name)
 {
@@ -144,25 +175,22 @@ static void proc_ent_reg(proc_entry_t *prt, proc_entry_t *chd)
 
 /**
  * @brief create a file entry in `dir`
- * 
+ *
  * @param name file name
  * @param mode unix mode
  * @param prt  parent dir. NULL refers to procfs' root
  * @param op   procfs operation
  * @return proc_entry_t *
  */
-proc_entry_t *proc_create(char *name, int mode, proc_entry_t *prt, proc_opts_t *op)
+proc_entry_t *proc_create(char *name, int mode, proc_entry_t *prt,
+                          proc_opts_t *op)
 {
-    if (!prt)
-        prt = &__procfs_root;
-    if (proc_name_chk(name) < 0)
-        return NULL;
-    if (proc_ent_find(prt, name))
-        return NULL;
-    
+    if (!prt) prt = &__procfs_root;
+    if (proc_name_chk(name) < 0) return NULL;
+    if (proc_ent_find(prt, name)) return NULL;
+
     proc_entry_t *ent = malloc(sizeof(proc_entry_t));
-    if (!ent)
-        return NULL;
+    if (!ent) return NULL;
 
     ent->name = name;
     ent->ino = proc_ino_alloc();
@@ -249,7 +277,7 @@ static node_t *procfs_nodeget(proc_entry_t *ent)
     node->siz = 0;
     node->ino = ent->ino;
     node->atime = node->mtime = node->ctime = arch_time_now();
-    node->nlink = 1;
+    node->nlink = proc_count_nlink(ent);
     node->parent = NULL;
     node->child = NULL;
     node->next = NULL;
@@ -274,16 +302,16 @@ static int procfs_open(node_t *parent, const char *name, u64 args, int mode, nod
     }
 
     node_t *node = procfs_nodeget(chd);
-    vfs_regst(node, parent);
+    // vfs_regst(node, parent);
     *result = node;
     return 0;
 }
 
-static int procfs_ioctl(node_t *this, int req, void *argp, struct fs_openctx *openctx)
+static int procfs_ioctl(node_t *this, int req, void *argp,
+                        struct fs_openctx *openctx)
 {
     proc_entry_t *ent = this->pdata;
-    if (ent->op->ioctl)
-        return ent->op->ioctl(ent, req, argp);
+    if (ent->op->ioctl) return ent->op->ioctl(ent, req, argp);
     return -EINVAL;
 }
 
@@ -292,9 +320,9 @@ static int procfs_close(node_t *this)
     proc_entry_t *ent = this->pdata;
     if (ent->op->close) {
         int ret = ent->op->close(ent);
-        if (ret < 0)
-            return ret;
+        if (ret < 0) return ret;
     }
+    return 0;
     return vfs_release(this);
 }
 
@@ -384,7 +412,7 @@ int procfs_seekdir(node_t *this, dirctx_t *ctx, size_t *pos)
     }
 
     proc_entry_t *dir = this->pdata;
-    size_t subsz = proc_ent_count(dir);
+    size_t subsz = proc_count_ent(dir);
     if (subsz + 1 >= *pos) {
         ctx->stat = ctx_pre;
         ctx->pos = *pos;
@@ -398,7 +426,7 @@ int procfs_seekdir(node_t *this, dirctx_t *ctx, size_t *pos)
     }
 
     ctx->stat = ctx_end;
-    ctx->pos = subsz + 1;
+    ctx->pos = subsz + 1; // FIXME
     return EOF;
 }
 
@@ -519,8 +547,8 @@ typedef struct pid_entry
     proc_opts_t op;
 } pid_entry_t;
 
-#define REG(NAME, MODE, OP) { (NAME), S_IFREG | (MODE), OP }
-#define DIR(NAME, MODE, OP) { (NAME), S_IFDIR | (MODE), OP }
+#define REG(NAME, MODE, OP) {(NAME), S_IFREG | (MODE), OP}
+#define DIR(NAME, MODE, OP) {(NAME), S_IFDIR | (MODE), OP}
 
 // clang-format off
 static pid_entry_t pid_entry[] = {
@@ -559,8 +587,7 @@ static int pid_open(struct proc_entry *dir, const char *name,
 static int pid_readdir(struct proc_entry *dir, dirctx_t *ctx, int relative_pos)
 {
     int count = 0;
-    if (relative_pos >= pid_entry_max)
-    {
+    if (relative_pos >= pid_entry_max) {
         ctx->stat = ctx_end;
         return EOF;
     }
@@ -584,10 +611,16 @@ static int pid_seekdir(struct proc_entry *dir, dirctx_t *ctx, size_t *relative_p
     return 0;
 }
 
+static int pid_dyndirs(struct proc_entry *dir)
+{
+    return pid_entry_max;
+}
+
 static proc_opts_t pid_op = {
     .open = pid_open,
     .readdir = pid_readdir,
     .seekdir = pid_seekdir,
+    .dyndirs = pid_dyndirs,
 };
 
 /*
@@ -686,10 +719,19 @@ static int root_seekdir(struct proc_entry *root, dirctx_t *ctx, size_t *relative
     return 0;
 }
 
+static int root_dyndirs(struct proc_entry *root)
+{
+    int count = 0;
+    for (int i = 0; i < 16; i++)
+        if (table[i]) count++;
+    return count;
+}
+
 static proc_opts_t root_op = {
     .open = root_open,
     .readdir = root_readdir,
     .seekdir = root_seekdir,
+    .dyndirs = root_dyndirs,
 };
 
 /*
