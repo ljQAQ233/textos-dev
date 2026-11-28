@@ -1,27 +1,32 @@
 /*
  * procfs - an implementation by textos
  *
- * the procfs provides interfaces to create directory or files in this filesystem for the kernel or
- * device drivers or kernel modules which will be implemented here. the procfs exposes info
- * to the user applications through files which are mostly read-only and others can be written to configure
- * a feature or enable a function.
+ * the procfs provides interfaces to create directory or files in this
+ * filesystem for the kernel or device drivers or kernel modules which will be
+ * implemented here. the procfs exposes info to the user applications through
+ * files which are mostly read-only and others can be written to configure a
+ * feature or enable a function.
  *
  * `proc_create` - create a file entry
  * `proc_mkdir` - create a dir entry
  * `proc_remove` - remove a entry and its sub-entries
  * all of them are used by kernel layer.
  *
- * procfs allows every entry to use its own operations, including open / read / readdir (dir)... etc.
- * but there's only one condition allowed to do that: initialized by the kernel
+ * procfs allows every entry to use its own operations, including open / read /
+ * readdir (dir)... etc. but there's only one condition allowed to do that:
+ * initialized by the kernel
  *
- * the code to achieve that may be simple, but let's  think of an inode number...
- * I have a hard time choosing... I'm so indecisive! (´･ω･`) -> refer to `pid entry 设计`
+ * the code to achieve that may be simple, but let's  think of an inode
+ * number... I have a hard time choosing... I'm so indecisive! (´･ω･`) -> refer
+ * to `pid entry 设计`
  *
- * every entry in /proc has its unique inode number. the num of entries created by `proc_create` is allocated
- * automatically. `<pid>` entries have the number format of (pid << 32) | (0).
+ * every entry in /proc has its unique inode number. the num of entries created
+ * by `proc_create` is allocated automatically. `<pid>` entries have the number
+ * format of (pid << 32) | (0).
  *
- * kernel makes sure that the entries created by itself to have a fixed inode number util the entry is destroyed.
- * as regards entries created by others, excluding using `proc_create`, the number may be unspecified.
+ * kernel makes sure that the entries created by itself to have a fixed inode
+ * number util the entry is destroyed. as regards entries created by others,
+ * excluding using `proc_create`, the number may be unspecified.
  */
 
 /*
@@ -35,7 +40,7 @@
  *      - 偷鸡摸狗 : 反正 readdir 是我负责了! 就没有 root 的事了吧? (假的)
  *          反正这里是在内核, 那我直接规定就好了.
  *          ino = (pid << 32) | (pid entry index)
- *          - 考虑 /proc/<pid>/fd/ 
+ *          - 考虑 /proc/<pid>/fd/
  *            一层不行再来一层!
  *            ino1 = ino | (1 << 31) | fd
  *          - 如果又出现一个会变的目录?
@@ -45,18 +50,18 @@
  *  - 3. proc_opts 需要吗? 直接用 fs_opts 有什么好处?
  */
 
-#include <textos/task.h>
-#include <textos/file.h>
+#include <textos/args.h>
 #include <textos/errno.h>
-#include <textos/noopt.h>
+#include <textos/file.h>
 #include <textos/fs.h>
 #include <textos/fs/internal.h>
 #include <textos/fs/procfs.h>
-#include <textos/panic.h>
-#include <textos/mm/heap.h>
 #include <textos/klib/string.h>
-#include <textos/args.h>
 #include <textos/klib/vsprintf.h>
+#include <textos/mm/heap.h>
+#include <textos/noopt.h>
+#include <textos/panic.h>
+#include <textos/task.h>
 
 #define IRALL (S_IRUSR | S_IRGRP | S_IROTH)
 #define IWALL (S_IWUSR | S_IWGRP | S_IWOTH)
@@ -141,7 +146,6 @@ nlink_t proc_count_nlink(proc_entry_t *ent)
     return 1;
 }
 
-
 static int proc_name_chk(char *name)
 {
     // TODO
@@ -201,28 +205,23 @@ proc_entry_t *proc_create(char *name, int mode, proc_entry_t *prt,
 }
 
 /**
- * @brief create a directory entry in `prt`, 
- * 
+ * @brief create a directory entry in `prt`,
+ *
  * @param name dir name
  * @param prt  parent
  * @param op   merely `readdir` / `seekdir` are valid
- * @return proc_entry_t* 
+ * @return proc_entry_t*
  */
 proc_entry_t *proc_mkdir(char *name, proc_entry_t *prt, proc_opts_t *op)
 {
-    if (!prt)
-        prt = &__procfs_root;
-    if (proc_name_chk(name) < 0)
-        return NULL;
-    if (proc_ent_find(prt, name))
-        return NULL;
-    
-    proc_entry_t *dir = malloc(sizeof(proc_entry_t));
-    if (!dir)
-        return NULL;
+    if (!prt) prt = &__procfs_root;
+    if (proc_name_chk(name) < 0) return NULL;
+    if (proc_ent_find(prt, name)) return NULL;
 
-    if (op)
-    {
+    proc_entry_t *dir = malloc(sizeof(proc_entry_t));
+    if (!dir) return NULL;
+
+    if (op) {
         op->open = noopt;
         op->ioctl = noopt;
         op->close = noopt;
@@ -232,8 +231,7 @@ proc_entry_t *proc_mkdir(char *name, proc_entry_t *prt, proc_opts_t *op)
         // func readdir here;
         // func seekdir here;
         op->mmap = noopt;
-    }
-    else
+    } else
         op = &def_op;
 
     dir->name = name;
@@ -246,11 +244,9 @@ proc_entry_t *proc_mkdir(char *name, proc_entry_t *prt, proc_opts_t *op)
 
 void proc_remove(proc_entry_t *ent)
 {
-    if (!proc_is_root(ent))
-        PANIC("not allowed to remove procfs root!\n");
+    if (!proc_is_root(ent)) PANIC("not allowed to remove procfs root!\n");
 
-    while (ent->subdir)
-    {
+    while (ent->subdir) {
         proc_entry_t *old = ent->subdir;
         ent->subdir = old->next;
         proc_remove(old);
@@ -259,8 +255,7 @@ void proc_remove(proc_entry_t *ent)
     proc_entry_t **pp = &ent->parent->subdir;
     while (*pp && *pp != ent)
         pp = &(*pp)->next;
-    if (*pp == ent)
-        *pp = ent->next;
+    if (*pp == ent) *pp = ent->next;
     free(ent);
 }
 
@@ -290,15 +285,15 @@ static node_t *procfs_nodeget(proc_entry_t *ent)
     return node;
 }
 
-static int procfs_open(node_t *parent, const char *name, u64 args, int mode, node_t **result)
+static int procfs_open(node_t *parent, const char *name, u64 args, int mode,
+                       node_t **result)
 {
     proc_entry_t *dir = parent->pdata;
     proc_entry_t *chd = proc_ent_find(dir, name);
 
     if (!chd) {
         int ret = dir->op->open(dir, name, &chd);
-        if (ret < 0)
-            return ret;
+        if (ret < 0) return ret;
     }
 
     node_t *node = procfs_nodeget(chd);
@@ -343,8 +338,7 @@ static int procfs_read(node_t *this, void *buf, size_t siz, size_t offset,
                        struct fs_openctx *openctx)
 {
     proc_entry_t *ent = this->pdata;
-    if (ent->op->read)
-        return ent->op->read(ent, buf, siz, offset);
+    if (ent->op->read) return ent->op->read(ent, buf, siz, offset);
     return -EINVAL;
 }
 
@@ -352,8 +346,7 @@ int procfs_write(node_t *this, void *buf, size_t siz, size_t offset,
                  struct fs_openctx *openctx)
 {
     proc_entry_t *ent = this->pdata;
-    if (ent->op->write)
-        return ent->op->write(ent, buf, siz, offset);
+    if (ent->op->write) return ent->op->write(ent, buf, siz, offset);
     return -EINVAL;
 }
 
@@ -369,28 +362,25 @@ static inline void init_ctx(dirctx_t *ctx, node_t *dir)
 
 static int procfs_readdir(node_t *node, dirctx_t *ctx)
 {
-    if (ctx->stat == ctx_inv)
-        init_ctx(ctx, node);
+    if (ctx->stat == ctx_inv) init_ctx(ctx, node);
 
     proc_entry_t *dir = node->pdata;
     // .
-    if (ctx->pos == 0)
-    {
+    if (ctx->pos == 0) {
         goto_if(!dir_emit_dot(ctx), end);
         ctx->pos++;
     }
     // ..
-    if (ctx->pos == 1)
-    {
+    if (ctx->pos == 1) {
         goto_if(!dir_emit_dotdot(ctx), end);
         ctx->pos++;
     }
 
     // subdir
     size_t subpos = 2;
-    proc_foreach(dir->subdir) {
-        if (subpos == ctx->pos)
-            goto_if(!procfs_dir_emit_ent(ctx, ptr), end);
+    proc_foreach(dir->subdir)
+    {
+        if (subpos == ctx->pos) goto_if(!procfs_dir_emit_ent(ctx, ptr), end);
         subpos++;
     }
 
@@ -433,20 +423,18 @@ int procfs_seekdir(node_t *this, dirctx_t *ctx, size_t *pos)
 void *procfs_mmap(node_t *this, vm_region_t *vm, struct fs_openctx *openctx)
 {
     proc_entry_t *ent = this->pdata;
-    if (ent->op->mmap)
-        return ent->op->mmap(ent, vm);
+    if (ent->op->mmap) return ent->op->mmap(ent, vm);
     return (void *)((addr_t)-EINVAL);
 }
 
 #define ignore(x) ((void)x)
 
-static size_t proc_submit_buf(void *output, size_t osz, void *buf, size_t bsz, size_t off)
+static size_t proc_submit_buf(void *output, size_t osz, void *buf, size_t bsz,
+                              size_t off)
 {
-    if (off >= bsz)
-        return 0;
+    if (off >= bsz) return 0;
     size_t rem = bsz - off;
-    if (rem > osz)
-        rem = osz;
+    if (rem > osz) rem = osz;
     memcpy(output, buf + off, rem);
     return rem;
 }
@@ -456,7 +444,8 @@ static int pid_get(struct proc_entry *pe)
     return pe->ino >> ISHIFT_PID;
 }
 
-static int proc_printf(void *buf, size_t siz, size_t off, const char *format, ...)
+static int proc_printf(void *buf, size_t siz, size_t off, const char *format,
+                       ...)
 {
     char _[128];
     int n;
@@ -467,20 +456,23 @@ static int proc_printf(void *buf, size_t siz, size_t off, const char *format, ..
     return proc_submit_buf(buf, siz, _, n, off);
 }
 
-static int pid_pid_read(struct proc_entry *this, void *buf, size_t siz, size_t offset)
+static int pid_pid_read(struct proc_entry *this, void *buf, size_t siz,
+                        size_t offset)
 {
     int pid = pid_get(this);
     return proc_printf(buf, siz, offset, "%d\n", pid);
 }
 
-static int pid_ppid_read(struct proc_entry *this, void *buf, size_t siz, size_t offset)
+static int pid_ppid_read(struct proc_entry *this, void *buf, size_t siz,
+                         size_t offset)
 {
     int pid = pid_get(this);
     int ppid = task_get(pid)->ppid;
     return proc_printf(buf, siz, offset, "%d\n", ppid);
 }
 
-static int pid_fpust_read(struct proc_entry *this, void *buf, size_t siz, size_t offset)
+static int pid_fpust_read(struct proc_entry *this, void *buf, size_t siz,
+                          size_t offset)
 {
     int pid = pid_get(this);
     int fpust = task_get(pid)->fpu != NULL;
@@ -489,7 +481,8 @@ static int pid_fpust_read(struct proc_entry *this, void *buf, size_t siz, size_t
 
 #include <textos/mm/mman.h>
 
-static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz, size_t offset)
+static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz,
+                         size_t offset)
 {
     int n = 0;
     int pid = pid_get(this);
@@ -507,16 +500,13 @@ static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz, size_t 
         attr[3] = a->flgs & MAP_SHARED ? 's' : 'p';
         attr[4] = 0;
 
-        switch (a->label)
-        {
-        case MAPL_FILE:
-            {
-                size_t size = 0;
-                vfs_getpath(a->obj.node, NULL, &size);
-                label = malloc(size);
-                vfs_getpath(a->obj.node, label, &size);
-            }
-            break;
+        switch (a->label) {
+        case MAPL_FILE: {
+            size_t size = 0;
+            vfs_getpath(a->obj.node, NULL, &size);
+            label = malloc(size);
+            vfs_getpath(a->obj.node, label, &size);
+        } break;
         case MAPL_STACK:
             label = "[stack]";
             break;
@@ -530,9 +520,9 @@ static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz, size_t 
             label = "";
             break;
         }
-        n += proc_printf(buf + n, siz, offset, "%p-%p %s %s\n", a->s, a->t, attr, label);
-        if (a->label == MAPL_FILE)
-            free(label);
+        n += proc_printf(buf + n, siz, offset, "%p-%p %s %s\n", a->s, a->t,
+                         attr, label);
+        if (a->label == MAPL_FILE) free(label);
     }
     return n;
 }
@@ -564,14 +554,12 @@ static pid_entry_t pid_entry[] = {
 static int pid_open(struct proc_entry *dir, const char *name,
                     struct proc_entry **res)
 {
-    for (int idx = 0 ; idx < pid_entry_max ; idx++)
-    {
-        if (strcmp(pid_entry[idx].name, name) == 0)
-        {
+    for (int idx = 0; idx < pid_entry_max; idx++) {
+        if (strcmp(pid_entry[idx].name, name) == 0) {
             pid_entry_t *pe = &pid_entry[idx];
             proc_entry_t *ent = malloc(sizeof(proc_entry_t));
             ent->name = strdup(pe->name);
-            ent->ino = (dir->ino &~ IMASK_LOW) | (idx + 1);
+            ent->ino = (dir->ino & ~IMASK_LOW) | (idx + 1);
             ent->mode = pe->mode;
             ent->parent = dir;
             ent->subdir = NULL;
@@ -592,22 +580,20 @@ static int pid_readdir(struct proc_entry *dir, dirctx_t *ctx, int relative_pos)
         return EOF;
     }
 
-    for (int idx = relative_pos ; idx < pid_entry_max ; idx++)
-    {
+    for (int idx = relative_pos; idx < pid_entry_max; idx++) {
         u64 ino = (dir->ino & IMASK_LOW) | (idx + 1);
         const char *name = pid_entry[idx].name;
         unsigned mode = pid_entry[idx].mode;
-        if (!procfs_dir_emit(ctx, name, strlen(name), ino, mode))
-            break;
+        if (!procfs_dir_emit(ctx, name, strlen(name), ino, mode)) break;
         count++;
     }
     return !count ? EOF : count;
 }
 
-static int pid_seekdir(struct proc_entry *dir, dirctx_t *ctx, size_t *relative_pos)
+static int pid_seekdir(struct proc_entry *dir, dirctx_t *ctx,
+                       size_t *relative_pos)
 {
-    if (*relative_pos >= pid_entry_max)
-        return -ENOENT;
+    if (*relative_pos >= pid_entry_max) return -ENOENT;
     return 0;
 }
 
@@ -631,19 +617,16 @@ static proc_opts_t pid_op = {
 
 extern utsname_t __kuname;
 
-static int version_read(struct proc_entry *ent, void *buf, size_t siz, size_t offset)
+static int version_read(struct proc_entry *ent, void *buf, size_t siz,
+                        size_t offset)
 {
     struct utsname *u = &__kuname;
-    return proc_printf(buf, siz, offset,
-            "%s %s %s %s %s\n",
-            u->sysname,
-            u->nodename,
-            u->release,
-            u->version,
-            u->machine);
+    return proc_printf(buf, siz, offset, "%s %s %s %s %s\n", u->sysname,
+                       u->nodename, u->release, u->version, u->machine);
 }
 
-static int meow_read(struct proc_entry *this, void *buf, size_t siz, size_t offset)
+static int meow_read(struct proc_entry *this, void *buf, size_t siz,
+                     size_t offset)
 {
     return proc_printf(buf, siz, offset, "meow~\n");
 }
@@ -669,15 +652,13 @@ static int root_open(struct proc_entry *root, const char *name,
                      struct proc_entry **res)
 {
     int pid = 0;
-    for (const char *p = name ; *p && *p != '/' ; p++) {
-        if (*p < '0' || *p > '9')
-            return -ENOENT;
+    for (const char *p = name; *p && *p != '/'; p++) {
+        if (*p < '0' || *p > '9') return -ENOENT;
         pid = pid * 10 + *p - '0';
     }
 
     task_t *task = task_get(pid);
-    if (!task)
-        return -ENOENT;
+    if (!task) return -ENOENT;
 
     proc_entry_t *ent = malloc(sizeof(proc_entry_t));
     ent->name = strdup(name);
@@ -691,10 +672,11 @@ static int root_open(struct proc_entry *root, const char *name,
     return 0;
 }
 
-static int root_readdir(struct proc_entry *root, dirctx_t *ctx, int relative_pos)
+static int root_readdir(struct proc_entry *root, dirctx_t *ctx,
+                        int relative_pos)
 {
     int count = 0;
-    for (int i = 0 ; i < 16 ; i++) {
+    for (int i = 0; i < 16; i++) {
         if (table[i]) {
             if (!relative_pos) {
                 char name[16];
@@ -702,20 +684,20 @@ static int root_readdir(struct proc_entry *root, dirctx_t *ctx, int relative_pos
                 if (!procfs_dir_emit(ctx, name, strlen(name), 0, S_IFDIR))
                     break;
                 count++;
-            } else relative_pos--;
+            } else
+                relative_pos--;
         }
     }
     return !count ? EOF : 0;
 }
 
-static int root_seekdir(struct proc_entry *root, dirctx_t *ctx, size_t *relative_pos)
+static int root_seekdir(struct proc_entry *root, dirctx_t *ctx,
+                        size_t *relative_pos)
 {
     int count = 0;
-    for (int i = 0 ; i < 16 ; i++)
-        if (table[i])
-            count++;
-    if (*relative_pos > count - 1)
-        return -ENOENT;
+    for (int i = 0; i < 16; i++)
+        if (table[i]) count++;
+    if (*relative_pos > count - 1) return -ENOENT;
     return 0;
 }
 
@@ -773,7 +755,7 @@ node_t *__fs_init_procfs()
 }
 
 fs_opts_t __procfs_op = {
-    procfs_open,
+    .open = procfs_open,
     procfs_close,
     NULL,
     NULL,
