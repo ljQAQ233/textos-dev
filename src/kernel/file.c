@@ -441,14 +441,17 @@ static void fillsb(node_t *node, struct stat *sb)
 {
     sb->st_dev = node->dev;
     sb->st_ino = node->ino;
-    sb->st_nlink = 1;
+    sb->st_nlink = 1; // TODO
     sb->st_mode = node->mode;
     sb->st_uid = node->uid;
     sb->st_gid = node->gid;
     sb->st_rdev = node->rdev;
     sb->st_size = node->siz;
-    sb->st_blksize = -1; // TODO
-    sb->st_blocks = -1;
+    // st_blksize provides preferred io size
+    // st_blocks is blocks already allocated counting by fixed 512 bytes
+    // in an immediate-allocating fs impl, it equals to ceil(sz / 512)
+    sb->st_blksize = node->sb->blksz;
+    sb->st_blocks = DIV_ROUND_UP(node->siz, 512);
     sb->st_atime = node->atime;
     sb->st_mtime = node->mtime;
     sb->st_ctime = node->ctime;
