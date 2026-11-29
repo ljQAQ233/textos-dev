@@ -30,6 +30,12 @@
  */
 
 /*
+ * NOTE: procfs doesn't guarantee that the inode numbers of files or directories
+ * except for the root (ino = 1) are stable, which means if you open them twice,
+ * their ino can be distinct, although the backing struct keeps unchanged!!!
+ */
+
+/*
  * pid entry 设计:
  *  - 1. pid dir 需要注册到 /proc 即直接挂到 __procfs_root 下面吗
  *      - 不要了吧! 用的时候直接在 procfs_open 里面动手脚就可以了
@@ -284,7 +290,7 @@ static int procfs_open(node_t *parent, const char *name, u64 args, int mode,
     }
 
     node_t *node = procfs_nodeget(chd);
-    // vfs_regst(node, parent);
+    vfs_regst(node, parent);
     *result = node;
     return 0;
 }
@@ -297,15 +303,17 @@ static int procfs_ioctl(node_t *this, int req, void *argp,
     return -EINVAL;
 }
 
+// TODO: I am thinking about refactoring vfs_close
+// the intention to build a vfs tree is to cache it by to some extent
+// but fat32_close releases the node at once. （；へ：）
 static int procfs_close(node_t *this)
 {
     proc_entry_t *ent = this->pdata;
     if (ent->op->close) {
         int ret = ent->op->close(ent);
-        if (ret < 0) return ret;
+        if (ret < 0) return ret; // XXX
     }
     return 0;
-    return vfs_release(this);
 }
 
 static int procfs__refresh(node_t *this)
