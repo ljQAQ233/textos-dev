@@ -17,7 +17,7 @@ static int socket_ioctl(node_t *this, int req, void *argp, struct fs_openctx *op
     return nif_ioctl(nif, req, argp);
 }
 
-static int socket_close(node_t *this)
+static int socket_destroy(node_t *this)
 {
     socket_t *s = this->pdata;
     return s->op->shutdown(s, SHUT_RDWR);
@@ -58,7 +58,7 @@ static int socket_write(node_t *this, void *buf, size_t siz, size_t offset,
 
 fs_opts_t __socket_opts = {
     noopt,
-    socket_close,
+    socket_destroy,
     NULL,
     NULL,
     NULL,

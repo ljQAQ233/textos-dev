@@ -80,7 +80,7 @@ static int dev_write(node_t *this, void *buf, size_t siz, size_t offset,
     return siz;
 }
 
-static int dev_close(node_t *this)
+static int dev_destroy(node_t *this)
 {
     return 0;
 }
@@ -124,7 +124,7 @@ static int dev_poll_teardown(node_t *this, struct fs_poller *poller)
 
 fs_opts_t __vfs_dev_op = {
     .open = NULL, /* open */
-    dev_close,    /* close */
+    dev_destroy,  /* destroy */
     dev_init_pctx,
     dev_fini_pctx,
     NULL,

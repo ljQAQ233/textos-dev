@@ -628,7 +628,7 @@ static int minix_chmod(node_t *this, mode_t mode, bool clrsgid)
     return 0;
 }
 
-static int minix_close(node_t *this)
+static int minix_destroy(node_t *this)
 {
     return 0;
 }
@@ -926,7 +926,7 @@ fail:
 
 fs_opts_t MINIX_OP = {
     .open = minix_open,
-    minix_close,
+    minix_destroy,
     NULL,
     NULL,
     NULL,

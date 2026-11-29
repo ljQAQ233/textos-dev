@@ -15,12 +15,12 @@ int vfs_write(node_t *this, void *buffer, size_t siz, size_t offset,
     return this->opts->write(this, buffer, siz, offset, openctx);
 }
 
-int vfs_close(node_t *this, struct fs_openctx *openctx)
+int vfs_destroy(node_t *this, struct fs_openctx *openctx)
 {
     ASSERTK(openctx != NULL);
     if (this->opts->_fini_pctx)
         this->opts->_fini_pctx(this, openctx->file_flgs, &openctx->pctx);
-    return this->opts->close(this);
+    return this->opts->destroy(this);
 }
 
 int vfs_truncate(node_t *this, size_t offset)

@@ -303,10 +303,10 @@ static int procfs_ioctl(node_t *this, int req, void *argp,
     return -EINVAL;
 }
 
-// TODO: I am thinking about refactoring vfs_close
+// TODO: I am thinking about refactoring vfs_destroy
 // the intention to build a vfs tree is to cache it by to some extent
-// but fat32_close releases the node at once. （；へ：）
-static int procfs_close(node_t *this)
+// but fat32_destroy releases the node at once. （；へ：）
+static int procfs_destroy(node_t *this)
 {
     proc_entry_t *ent = this->pdata;
     if (ent->op->close) {
@@ -575,7 +575,7 @@ node_t *__fs_init_procfs()
 
 fs_opts_t __procfs_op = {
     .open = procfs_open,
-    procfs_close,
+    procfs_destroy,
     NULL,
     NULL,
     procfs__refresh,

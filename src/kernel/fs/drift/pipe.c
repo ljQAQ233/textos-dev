@@ -95,7 +95,7 @@ static int pipe_write(node_t *this, void *buf, size_t siz, size_t offset,
     return reqsiz - siz;
 }
 
-static int pipe_close(node_t *this)
+static int pipe_destroy(node_t *this)
 {
     // TODO: release
     return 0;
@@ -261,7 +261,7 @@ void __vfs_pipe_init()
     vfs_initops(op);
     op->read = pipe_read;
     op->write = pipe_write;
-    op->close = pipe_close;
+    op->destroy = pipe_destroy;
     op->_fini_pctx = pipe__fini_pctx;
     op->poll_setup = pipe_poll_setup;
     op->poll_teardown = pipe_poll_teardown;

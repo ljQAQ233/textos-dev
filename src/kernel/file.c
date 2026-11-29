@@ -91,7 +91,7 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
 
 fail:
     if (node)
-        vfs_close(node, &file->openctx);
+        vfs_destroy(node, &file->openctx);
     file_put(fd);
     return ret;
 }
@@ -409,7 +409,7 @@ __SYSCALL_DEFINE3(off_t, lseek, int, fd, off_t, off, int, whence)
 int __file_dec_ref(file_t *file)
 {
     if (--file->refer > 0) return 0;
-    int ret = vfs_close(file->node, &file->openctx);
+    int ret = vfs_destroy(file->node, &file->openctx);
     free(file);
     return ret;
 }

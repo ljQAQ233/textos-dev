@@ -1564,7 +1564,7 @@ end:
     return ret;
 }
 
-static int fat32_close(node_t *this)
+static int fat32_destroy(node_t *this)
 {
     lookup_t *lkp = this->pdata;
     if (lkp->clst == 2) return 0;
@@ -1760,7 +1760,7 @@ fail:
 
 fs_opts_t __fat32_opts = {
     fat32_open,
-    fat32_close,
+    fat32_destroy,
     NULL,
     NULL,
     NULL,

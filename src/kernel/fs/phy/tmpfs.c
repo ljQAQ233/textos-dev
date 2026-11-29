@@ -189,7 +189,7 @@ static int tmpfs_chmod(node_t *this, mode_t mode, bool clrsgid)
     return vfs_m_chmod(this, mode, clrsgid);
 }
 
-static int tmpfs_close(node_t *this)
+static int tmpfs_destroy(node_t *this)
 {
     return 0;
 }
@@ -352,7 +352,7 @@ node_t *__fs_init_tmpfs()
 
 fs_opts_t __tmpfs_op = {
     tmpfs_open,
-    tmpfs_close,
+    tmpfs_destroy,
     NULL,
     NULL,
     NULL,

@@ -10,7 +10,7 @@ node_t *vfs_exist(node_t *dir, const char *path)
 void vfs_initops(fs_opts_t *op)
 {
     op->open = noopt;
-    op->close = noopt;
+    op->destroy = noopt;
     op->_init_pctx = NULL;
     op->_fini_pctx = NULL;
     op->symlink = noopt;
@@ -52,7 +52,7 @@ node_t *vfs_getprt(node_t *n)
 }
 
 /*
- * FIXME: do not use this after a close directly!!! page fault may happen
+ * FIXME: do not use this after a destroy directly!!! page fault may happen
  *        for instance, you cannot release a mount directory or even the vfs
  * root!
  */

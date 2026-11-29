@@ -49,7 +49,11 @@ struct fs_opts
     /* node operations */
     int (*open)(node_t *parent, const char *path, u64 args, int mode,
                 node_t **result);
-    int (*close)(node_t *this);
+    /*
+     * NOTE: destroy the node and its pdata (fs-specific node description).
+     * in contrast, pctx is per-open state, destroyed by _fini_pctx.
+     */
+    int (*destroy)(node_t *this);
     int (*_init_pctx)(node_t *this, u64 file_flgs, void **pctx);
     int (*_fini_pctx)(node_t *this, u64 file_flgs, void **pctx);
     int (*_refresh)(node_t *this);
@@ -206,7 +210,7 @@ int vfs_read(node_t *this, void *buf, size_t siz, size_t offset,
              struct fs_openctx *openctx);
 int vfs_write(node_t *this, void *buf, size_t siz, size_t offset,
               struct fs_openctx *openctx);
-int vfs_close(node_t *this, struct fs_openctx *openctx);
+int vfs_destroy(node_t *this, struct fs_openctx *openctx);
 int vfs_truncate(node_t *this, size_t offset);
 int vfs_remove(node_t *this);
 
