@@ -20,12 +20,17 @@ SRCS += fs/drift/pipe.c
 SRCS += fs/drift/dev.c
 
 SRCS += fs/phy/tmpfs.c
-SRCS += fs/phy/procfs.c
 
 SRCS += fs/phy/fat32.c
 
 SRCS += fs/minix/dispatch.c
 SRCS += fs/minix/minix.c
 SRCS += fs/minix/minix3.c
+
+SRCS += fs/procfs/procfs.c
+SRCS += fs/procfs/pid.c
+SRCS += fs/procfs/self.c
+SRCS += fs/procfs/version.c
+SRCS += fs/procfs/catmeow.c
 
 SRCS += fs/sockfs/sockfs.c
