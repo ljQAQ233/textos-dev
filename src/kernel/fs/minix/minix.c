@@ -929,6 +929,7 @@ fs_opts_t MINIX_OP = {
     minix_close,
     NULL,
     NULL,
+    NULL,
     minix_mknod,
 #if defined(NATIVE_SYMLINK)
     minix_symlink,

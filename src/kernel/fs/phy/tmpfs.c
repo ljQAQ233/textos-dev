@@ -355,6 +355,7 @@ fs_opts_t __tmpfs_op = {
     tmpfs_close,
     NULL,
     NULL,
+    NULL,
     tmpfs_mknod,
     noopt, // TODO
     noopt,

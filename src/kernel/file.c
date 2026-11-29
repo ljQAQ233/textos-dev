@@ -1,6 +1,7 @@
 #include <textos/dev.h>
 #include <textos/errno.h>
 #include <textos/file.h>
+#include <textos/fs.h>
 #include <textos/fs/pipe.h>
 #include <textos/klib/string.h>
 #include <textos/limits.h>
@@ -439,6 +440,7 @@ __SYSCALL_DEFINE1(int, unlink, const char *, path)
 
 static void fillsb(node_t *node, struct stat *sb)
 {
+    vfs_refresh_node(node);
     sb->st_dev = node->dev;
     sb->st_ino = node->ino;
     sb->st_nlink = node->nlink;

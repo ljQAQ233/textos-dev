@@ -52,6 +52,7 @@ struct fs_opts
     int (*close)(node_t *this);
     int (*_init_pctx)(node_t *this, u64 file_flgs, void **pctx);
     int (*_fini_pctx)(node_t *this, u64 file_flgs, void **pctx);
+    int (*_refresh)(node_t *this);
     /*
      * some fs do not support device node. here we create an empty file and bind
      * it with a device only in memory (vfs node_t::rdev). it is certain that
@@ -208,6 +209,12 @@ int vfs_write(node_t *this, void *buf, size_t siz, size_t offset,
 int vfs_close(node_t *this, struct fs_openctx *openctx);
 int vfs_truncate(node_t *this, size_t offset);
 int vfs_remove(node_t *this);
+
+/*
+ * Dynamic file systems might need refresh vfs node before reading meta data.
+ * Accessing meta data in external scope should call it first.
+ */
+int vfs_refresh_node(node_t *n);
 
 // vopts_chmod.c
 int vfs_chmod(node_t *file, mode_t mode);

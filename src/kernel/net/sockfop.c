@@ -61,6 +61,7 @@ fs_opts_t __socket_opts = {
     socket_close,
     NULL,
     NULL,
+    NULL,
     noopt,
     noopt,
     noopt,

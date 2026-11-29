@@ -4,6 +4,7 @@ SRCS += fs/vopts_poll.c
 SRCS += fs/vopenwalk.c
 SRCS += fs/vopts_chmod.c
 SRCS += fs/vopts_mknod.c
+SRCS += fs/vopts_refresh.c
 SRCS += fs/vopts.c
 SRCS += fs/vrt.c
 SRCS += fs/vopts_chown.c

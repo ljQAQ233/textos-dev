@@ -321,6 +321,15 @@ static int procfs_close(node_t *this)
     return vfs_release(this);
 }
 
+static int procfs__refresh(node_t *this)
+{
+    if (S_ISDIR(this->mode)) {
+        proc_entry_t *ent = this->pdata;
+        this->nlink = proc_count_nlink(ent);
+    }
+    return 0;
+}
+
 static int procfs_readlink(node_t *this, char *linkto, size_t *siz)
 {
     // math.log10(2 ** 32) is less than 10
@@ -759,6 +768,7 @@ fs_opts_t __procfs_op = {
     procfs_close,
     NULL,
     NULL,
+    procfs__refresh,
     noopt,
     noopt,
     procfs_readlink,

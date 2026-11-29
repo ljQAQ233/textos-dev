@@ -127,6 +127,7 @@ fs_opts_t __vfs_dev_op = {
     dev_close,    /* close */
     dev_init_pctx,
     dev_fini_pctx,
+    NULL,
     noopt, /* mknod */
     noopt, /* symlink */
     noopt, /* readlink */
