@@ -8,7 +8,7 @@ struct fs_pollee;
 enum
 {
     FS_FAT32,
-    FS_MINIX1,
+    FS_MINIX,
     FS_END,
 };
 
