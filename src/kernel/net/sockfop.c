@@ -17,10 +17,15 @@ static int socket_ioctl(node_t *this, int req, void *argp, struct fs_openctx *op
     return nif_ioctl(nif, req, argp);
 }
 
-static int socket_destroy(node_t *this)
+static int socket_fini_pctx(node_t *this, u64 file_flgs, void **pctx)
 {
     socket_t *s = this->pdata;
     return s->op->shutdown(s, SHUT_RDWR);
+}
+
+static int socket_destroy(node_t *this)
+{
+    return vfs_release(this);
 }
 
 // XXX: recvmsg need a pointer to address_len
@@ -60,7 +65,7 @@ fs_opts_t __socket_opts = {
     noopt,
     socket_destroy,
     NULL,
-    NULL,
+    socket_fini_pctx,
     NULL,
     noopt,
     noopt,

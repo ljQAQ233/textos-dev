@@ -33,6 +33,7 @@ static inline node_t *sockfs_init_root(node_t *p)
     p->sb = &sb;
     p->opts = &__sockfs_op;
     p->parent = p;
+    p->refer = 1;
     p->child = p->next = NULL;
     list_init(&p->r_ctx_all);
     return p;

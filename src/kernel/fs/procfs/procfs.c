@@ -267,6 +267,7 @@ static node_t *procfs_nodeget(proc_entry_t *ent)
     node->atime = node->mtime = node->ctime = arch_time_now();
     node->nlink = proc_count_nlink(ent);
     node->parent = NULL;
+    node->refer = 0;
     node->child = NULL;
     node->next = NULL;
     node->dev = makedev(ma, mi);
@@ -570,6 +571,7 @@ node_t *__fs_init_procfs()
 
     node = sb->root = procfs_nodeget(root);
     node->parent = node;
+    node->refer = 1;
     return node;
 }
 

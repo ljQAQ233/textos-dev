@@ -501,6 +501,8 @@ static node_t *minix_nodeget(superblk_t *sb, minix_inode_t *mi, mino_t ino,
     node->pdata = mi;
     node->sb = sb;
     node->opts = sb->op;
+    node->parent = NULL;
+    node->refer = 0;
     node->child = NULL;
     return node;
 }
@@ -630,7 +632,9 @@ static int minix_chmod(node_t *this, mode_t mode, bool clrsgid)
 
 static int minix_destroy(node_t *this)
 {
-    return 0;
+    free(this->pdata);
+    this->pdata = NULL;
+    return vfs_release(this);
 }
 
 /*
@@ -644,8 +648,7 @@ static int minix_remove(node_t *this)
     minix_eddir(this->parent, this->name, 0);
     minix_ifree(sb, this->ino);
 
-    free(mi);
-    return vfs_release(this);
+    return 0;
 }
 
 #if defined(NATIVE_SYMLINK) || defined(__clangd__)
@@ -917,6 +920,7 @@ superblk_t *MINIX_INIT(devst_t *dev, buffer_t *blk)
     minix_inode_t *root = minix_iget(sb, 1);
     sb->root = minix_nodeget(sb, root, 1, "/");
     sb->root->parent = sb->root;
+    sb->root->refer = 1;
     return sb;
 
 fail:

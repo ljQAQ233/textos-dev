@@ -127,6 +127,7 @@ end:
     ASSERTK(openctx != NULL);
     openctx->file_flgs = args;
     openctx->pctx = NULL;
+    list_init(&openctx->l_ctx_all);
     list_init(&openctx->r_pollers);
     if (!(args & FS_NOPCTX)) {
         if (res->opts->_init_pctx) {

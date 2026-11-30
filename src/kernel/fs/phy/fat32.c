@@ -1564,15 +1564,23 @@ end:
     return ret;
 }
 
+static int fat32_fini_pctx(node_t *this, u64 file_flgs, void **pctx)
+{
+    if (!(this->attr & FSA_DEAD))
+        node_update(this);
+    return 0;
+}
+
 static int fat32_destroy(node_t *this)
 {
     lookup_t *lkp = this->pdata;
+    if (!lkp) return vfs_release(this);
     if (lkp->clst == 2) return 0;
-    node_update(this);
-    vfs_release(this);
+    if (!(this->attr & FSA_DEAD)) node_update(this);
     lct_clr(&lkp->link);
     free(lkp);
-    return 0;
+    this->pdata = NULL;
+    return vfs_release(this);
 }
 
 static int fat32_remove(node_t *this)
@@ -1584,7 +1592,6 @@ static int fat32_remove(node_t *this)
     data_relse(this->sb->sbi, lkp->clst, 0, false);
     lct_clr(&lkp->link);
     free(lkp);
-    vfs_release(this);
     return 0;
 }
 
@@ -1751,6 +1758,7 @@ superblk_t *__fs_init_fat32(devst_t *dev)
     node->sb = sb;
     node->opts = &__fat32_opts;
     node->parent = node;
+    node->refer = 1;
     node->child = node->next = NULL;
     return sb;
 
@@ -1762,7 +1770,7 @@ fs_opts_t __fat32_opts = {
     fat32_open,
     fat32_destroy,
     NULL,
-    NULL,
+    fat32_fini_pctx,
     NULL,
     noopt_perm, // TODO: NOSYS
     noopt_perm,

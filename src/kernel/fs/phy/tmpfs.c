@@ -71,6 +71,7 @@ static node_t *tmpfs_nodenew(superblk_t *sb, const char *name, mode_t mode,
     chd->sb = sb;
     chd->opts = &__tmpfs_op;
     chd->parent = chd->child = chd->next = NULL;
+    chd->refer = 0;
     return chd;
 }
 
@@ -191,13 +192,12 @@ static int tmpfs_chmod(node_t *this, mode_t mode, bool clrsgid)
 
 static int tmpfs_destroy(node_t *this)
 {
-    return 0;
+    return vfs_release(this);
 }
 
 static int tmpfs_remove(node_t *this)
 {
     if (this->child) return -ENOTEMPTY;
-    vfs_unreg(this);
     return 0;
 }
 
@@ -346,6 +346,7 @@ node_t *__fs_init_tmpfs()
     sb->sbi = sbi;
 
     root = sb->root = tmpfs_nodenew(sb, "", S_IFDIR | 0777, NODEV);
+    root->refer = 1;
     root->parent = root;
     return root;
 }

@@ -16,6 +16,7 @@ enum
  * vfs attributes
  */
 #define FSA_MNT (1 << 0)
+#define FSA_DEAD (1 << 1) // removed from the tree, waiting for the last reference
 
 #include <textos/klib/list.h>
 
@@ -51,7 +52,8 @@ struct fs_opts
                 node_t **result);
     /*
      * NOTE: destroy the node and its pdata (fs-specific node description).
-     * in contrast, pctx is per-open state, destroyed by _fini_pctx.
+     * called when the last reference is dropped (e.g. by unlink), not on close.
+     * pctx is per-open state, torn down by vfs_close instead.
      */
     int (*destroy)(node_t *this);
     int (*_init_pctx)(node_t *this, u64 file_flgs, void **pctx);
@@ -124,6 +126,7 @@ struct node
     superblk_t *sb;
     fs_opts_t *opts;
 
+    int refer; // tree link + open file references
     node_t *parent;
     node_t *child;
     node_t *next;
@@ -210,7 +213,10 @@ int vfs_read(node_t *this, void *buf, size_t siz, size_t offset,
              struct fs_openctx *openctx);
 int vfs_write(node_t *this, void *buf, size_t siz, size_t offset,
               struct fs_openctx *openctx);
-int vfs_destroy(node_t *this, struct fs_openctx *openctx);
+int vfs_destroy(node_t *this);
+void vfs_node_refer(node_t *this);
+void vfs_node_unref(node_t *this);
+int vfs_close(node_t *this, struct fs_openctx *openctx);
 int vfs_truncate(node_t *this, size_t offset);
 int vfs_remove(node_t *this);
 

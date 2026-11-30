@@ -29,12 +29,17 @@ int socket_makefd(socket_t *socket)
     sockn->pdata = socket;
     sockn->opts = &__socket_opts;
     sockn->mode = S_IFSOCK | 0777;
+    sockn->attr = 0;
+    sockn->parent = NULL;
+    sockn->child = NULL;
     sockfs_add_node(sockn);
+    vfs_node_refer(sockn);
 
     file->node = sockn;
     file->flgs = O_RDWR;
     file->openctx.file_flgs = O_RDWR;
     file->openctx.pctx = NULL;
+    list_init(&file->openctx.l_ctx_all);
     return fd;
 }
 

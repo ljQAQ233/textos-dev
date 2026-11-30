@@ -30,9 +30,11 @@ void vfs_initops(fs_opts_t *op)
 
 void vfs_regst(node_t *n, node_t *p)
 {
+    ASSERTK(n->parent == NULL);
     n->next = p->child;
     p->child = n;
     n->parent = p;
+    n->refer = 1; // the tree itself holds a reference
     list_init(&n->r_ctx_all);
 }
 
@@ -42,6 +44,7 @@ void vfs_unreg(node_t *n)
     while (*pp && *pp != n)
         pp = &(*pp)->next;
     if (*pp == n) *pp = n->next;
+    n->parent = NULL;
 }
 
 node_t *vfs_getprt(node_t *n)
@@ -52,9 +55,9 @@ node_t *vfs_getprt(node_t *n)
 }
 
 /*
- * FIXME: do not use this after a destroy directly!!! page fault may happen
- *        for instance, you cannot release a mount directory or even the vfs
- * root!
+ * FIXME: vfs_release frees the node, only call it when the last reference is
+ *        gone. for instance, you cannot release a mount directory or even the
+ *        vfs root!
  */
 int vfs_release(node_t *this)
 {

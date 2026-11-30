@@ -63,6 +63,7 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
     if ((ret = vfs_open(task_current()->pwd, path, flgs, mode, &node,
                         &file->openctx)) < 0)
         goto fail;
+    vfs_node_refer(node);
 
     if (flgs & (O_WRONLY | O_RDWR))
     {
@@ -90,8 +91,10 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
     return fd;
 
 fail:
-    if (node)
-        vfs_destroy(node, &file->openctx);
+    if (node) {
+        vfs_close(node, &file->openctx);
+        vfs_node_unref(node);
+    }
     file_put(fd);
     return ret;
 }
@@ -409,7 +412,8 @@ __SYSCALL_DEFINE3(off_t, lseek, int, fd, off_t, off, int, whence)
 int __file_dec_ref(file_t *file)
 {
     if (--file->refer > 0) return 0;
-    int ret = vfs_destroy(file->node, &file->openctx);
+    int ret = vfs_close(file->node, &file->openctx);
+    vfs_node_unref(file->node);
     free(file);
     return ret;
 }
@@ -574,6 +578,7 @@ __SYSCALL_DEFINE1(int, pipe, int *, fds)
     f0->flgs = O_RDONLY;
     f0->openctx.file_flgs = O_RDONLY;
     f0->openctx.pctx = NULL;
+    list_init(&f0->openctx.l_ctx_all);
     list_init(&f0->openctx.r_pollers);
 
     f1->node = n;
@@ -581,7 +586,9 @@ __SYSCALL_DEFINE1(int, pipe, int *, fds)
     f1->flgs = O_WRONLY;
     f1->openctx.file_flgs = O_WRONLY;
     f1->openctx.pctx = NULL;
+    list_init(&f1->openctx.l_ctx_all);
     list_init(&f1->openctx.r_pollers);
+    n->refer = 2;
 
     fds[0] = fd0;
     fds[1] = fd1;

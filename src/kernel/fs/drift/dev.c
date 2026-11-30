@@ -82,7 +82,7 @@ static int dev_write(node_t *this, void *buf, size_t siz, size_t offset,
 
 static int dev_destroy(node_t *this)
 {
-    return 0;
+    return vfs_release(this);
 }
 
 static int dev_init_pctx(node_t *this, u64 file_flgs, void **pctx)
