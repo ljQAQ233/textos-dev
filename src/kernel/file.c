@@ -693,7 +693,9 @@ __SYSCALL_DEFINE2(int, fchmod, int, fd, mode_t, mode)
 
 #include <textos/fs/mount.h>
 
-__SYSCALL_DEFINE2(int, mount, char *, src, char *, dst)
+__SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
+                  const char *, filesystemtype, unsigned long, mountflags,
+                  const void *, data)
 {
     int ret;
     node_t *sn, *dn;
@@ -718,6 +720,11 @@ __SYSCALL_DEFINE2(int, mount, char *, src, char *, dst)
     if (ret < 0) return ret;
 
     return vfs_mount(dn, root);
+}
+
+__SYSCALL_DEFINE2(int, mount2, const char *, src, const char *, dst)
+{
+    return mount(src, dst, 0, 0, 0);
 }
 
 __SYSCALL_DEFINE2(int, umount2, char *, target, int, flags)

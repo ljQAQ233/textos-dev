@@ -308,9 +308,15 @@ int mkfifo(const char *path, mode_t mode)
     return mknod(path, mode | S_IFIFO, 0);
 }
 
-int mount(const char *src, const char *dst)
+int mount(const char *src, const char *dst, const char *filesystemtype,
+          unsigned long mountflags, const void *data)
 {
-    return syscall(SYS_mount, src, dst);
+    return syscall(SYS_mount, src, dst, filesystemtype, mountflags, data);
+}
+
+int mount2(const char *src, const char *dst)
+{
+    return syscall(SYS_mount2, src, dst);
 }
 
 int umount2(const char *target, int flags)

@@ -86,6 +86,7 @@
     _(poweroff, 501)    \
     _(yield, 502)       \
     _(seekdir, 503)     \
+    _(mount2, 504)      \
     _(test, 510)        \
     _(maximum, 511)
 

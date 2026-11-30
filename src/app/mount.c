@@ -8,7 +8,7 @@ int main(int argc, char const *argv[])
 
     char *src = (char *)argv[1];
     char *dst = (char *)argv[2];
-    if (mount(src, dst) < 0)
+    if (mount2(src, dst) < 0)
     {
         perror("mount");
         return 1;
