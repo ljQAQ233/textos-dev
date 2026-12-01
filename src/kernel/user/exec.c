@@ -192,7 +192,7 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     vm_space_t *oldvsp = curr->vsp;
     curr->vsp = vmm_new_space(0);
     write_cr3(curr->pgt = new_pgt());
-    if ((errno = elf_load(path, &info, true))) goto fail;
+    if ((errno = exec_elf_load_path(path, &info, true))) goto fail;
 
     void *bp, *sp;
     sp = bp = stack();

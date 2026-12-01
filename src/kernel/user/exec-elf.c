@@ -143,7 +143,7 @@ static int domap(node_t *n, exeinfo_t *exe, bool allow_ld)
     exe->a_phnum = eh->e_phnum;
     if (isdyn && exe->interp) {
         exeinfo_t ld;
-        ckerr(elf_load(exe->interp, &ld, false));
+        ckerr(exec_elf_load_path(exe->interp, &ld, false));
         exe->dlstart = ld.entry;
         exe->a_base = (uintptr_t)ld.base;
     }
@@ -157,7 +157,12 @@ err:
  * - entrypoint
  * - auxiliary vector
  */
-int elf_load(char *path, exeinfo_t *exe, bool allow_ld)
+int exec_elf_load_node(node_t *node, exeinfo_t *exe, bool allow_ld)
+{
+    return domap(node, exe, allow_ld);
+}
+
+int exec_elf_load_path(char *path, exeinfo_t *exe, bool allow_ld)
 {
     int ret;
     node_t *n;
@@ -165,7 +170,7 @@ int elf_load(char *path, exeinfo_t *exe, bool allow_ld)
     memset(exe, 0, sizeof(exeinfo_t));
     exe->path = strdup(path);
     ckerr(vfs_open(task_current()->pwd, path, 0, 0, &n, &ctx));
-    ckerr(domap(n, exe, allow_ld));
+    ckerr(exec_elf_load_node(n, exe, allow_ld));
 err:
     return MIN(ret, 0);
 }
