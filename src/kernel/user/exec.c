@@ -1,24 +1,50 @@
+#include <cpu.h>
+#include <textos/errno.h>
+#include <textos/klib/arraylen.h>
+#include <textos/klib/string.h>
 #include <textos/mm.h>
-#include <textos/task.h>
 #include <textos/ptrace.h>
 #include <textos/syscall.h>
+#include <textos/task.h>
 #include <textos/user/elf.h>
 #include <textos/user/exec.h>
 
-#include <cpu.h>
-#include <textos/klib/string.h>
-
-static char **duparg(char *const arr[])
+int exec_info_init(exeinfo_t *exe)
 {
-    int n = 0;
+    memset(exe, 0, sizeof(exeinfo_t));
+    return 0;
+}
+
+int exec_info_fini(exeinfo_t *exe)
+{
+    if (exe->path) free(exe->path);
+    if (exe->interp) free(exe->interp);
+    return 0;
+}
+
+int exec_file_open(exeinfo_t *exe, const char *path, node_t **n)
+{
+    // TODO: handle ctx
+    struct fs_openctx ctx = {0};
+    exe->path = strdup(path);
+    return vfs_open(task_current()->pwd, path, 0, 0, n, &ctx);
+}
+
+static char **duparg(char *const arr_0[], char *const arr[])
+{
+    int n_0 = 0, n = 0, l = 0;
+    if (arr_0)
+        for (; arr_0[n_0]; n_0++)
+            ;
     for (; arr[n]; n++)
         ;
 
-    char **p = malloc(sizeof(void *) * (n + 1));
-    for (int i = 0; i < n; i++)
-        p[i] = strdup(arr[i]);
-
-    p[n] = NULL;
+    char **p = malloc(sizeof(void *) * (n_0 + n + 1));
+    for (; l < n_0; l++)
+        p[l] = strdup(arr_0[l]);
+    for (; l < n; l++)
+        p[l] = strdup(arr[l]);
+    p[l] = NULL;
     return p;
 }
 
@@ -174,14 +200,29 @@ static void *stack()
 RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
 {
     DEBUGK(K_INFO, "execve starts\n");
-    int errno;
+    int ret;
     exeinfo_t info;
+    node_t *n;
     char *nullist[] = {
         NULL,
     }; /* On many systems, null argv or envp are treated as {0} */
-    char **argvk = duparg(argv ? argv : nullist),
-         **envpk = duparg(envp ? envp : nullist);
+    char **preargv = NULL;
     task_t *curr = task_current();
+
+    if ((ret = exec_info_init(&info)) < 0) goto clean_init_fail;
+    if ((ret = exec_file_open(&info, path, &n)) < 0) goto clean_open_fail;
+
+    {
+        node_t *final;
+        ret = exec_shebang_load_node(n, &final, &preargv);
+        if (ret < 0 && ret != -ENOEXEC)
+            goto clean;
+        n = final;
+    }
+
+    char **argvk = duparg(preargv, argv ? argv : nullist),
+         **envpk = duparg(NULL, envp ? envp : nullist);
+
     path = strdup(path);
     /*
      * create a new pagetable. elf_load may cause #PF which will be handled with
@@ -192,7 +233,7 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     vm_space_t *oldvsp = curr->vsp;
     curr->vsp = vmm_new_space(0);
     write_cr3(curr->pgt = new_pgt());
-    if ((errno = exec_elf_load_path(path, &info, true))) goto fail;
+    if ((ret = exec_elf_load_node(n, &info, true))) goto clean;
 
     void *bp, *sp;
     sp = bp = stack();
@@ -206,14 +247,29 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     vmm_free_space(oldvsp);
     curr->did_exec = true;
     ptrace_event(PTRACE_EVENT_EXEC);
+
+clean:
+    if (preargv) {
+        for (int i = 0; preargv[i]; i++)
+            free(preargv[i]);
+        free(preargv);
+    }
+
+clean_open_fail:
+clean_init_fail:
+    if (ret < 0) {
+        write_cr3(oldpgt);
+        curr->pgt = oldpgt;
+        curr->vsp = oldvsp;
+        return ret;
+    }
+    exec_info_fini(&info);
+    // TODO: apply info.sb_argv
+
     DEBUGK(K_INFO, "execve: %s starts at %p\n", path,
            info.dlstart ? info.dlstart : info.entry);
     if (info.dlstart) arch_goto_user(sp, info.dlstart);
     arch_goto_user(sp, info.entry);
 
-fail:
-    write_cr3(oldpgt);
-    curr->pgt = oldpgt;
-    curr->vsp = oldvsp;
-    return errno;
+    return ret;
 }

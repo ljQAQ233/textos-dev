@@ -166,10 +166,8 @@ int exec_elf_load_path(char *path, exeinfo_t *exe, bool allow_ld)
 {
     int ret;
     node_t *n;
-    struct fs_openctx ctx = {0};
-    memset(exe, 0, sizeof(exeinfo_t));
-    exe->path = strdup(path);
-    ckerr(vfs_open(task_current()->pwd, path, 0, 0, &n, &ctx));
+    ckerr(exec_info_init(exe));
+    ckerr(exec_file_open(exe, path, &n));
     ckerr(exec_elf_load_node(n, exe, allow_ld));
 err:
     return MIN(ret, 0);
