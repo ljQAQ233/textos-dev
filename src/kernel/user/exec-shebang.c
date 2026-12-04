@@ -41,6 +41,8 @@ static inline bool exargs(const char *s_buf, const char *e_buf, char *argv[])
         while (s_args < e_buf && issep(*s_args))
             s_args++;
         argv[1] = strdup(s_args);
+    } else {
+        argv[1] = NULL;
     }
     return true;
 }
@@ -92,8 +94,8 @@ int exec_shebang_load_node_step(node_t *node, char *interp[], char *arg[])
     if (!exargs(buf, e_buf, argv)) goto fail;
     *interp = argv[0];
     *arg = argv[1];
-    DEBUGK(K_TRACE, "load shebang from %s, got %s %s\n", node->name, interp,
-           arg);
+    DEBUGK(K_TRACE, "load shebang from %s, got %s %s\n", node->name, *interp,
+           *arg);
     ret = 0;
 fail:
     free(buf);
@@ -112,7 +114,7 @@ int exec_shebang_load_node(node_t *node, node_t **final_node, char **prepend[])
     int ret;
     int argc = 0;
     node_t *n = node;
-    char **argv = malloc(2 * EXEC_SHEBANG_MAXDEP * sizeof(char *));
+    char **argv = malloc(2 * EXEC_SHEBANG_MAXDEP * sizeof(char *) + 1);
     struct fs_openctx ctx = {0};
     for (int dep = 0;; dep++) {
         if (dep >= EXEC_SHEBANG_MAXDEP) {
@@ -130,6 +132,8 @@ err:
         *final_node = n;
         for (int i = 0, j = argc - 1; i < j; i++, j--)
             swap_str(argv[i], argv[j]);
+        argv[argc] = NULL;
+        *prepend = argv;
     }
     if (ret != -ENOEXEC) {
         while (argc-- > 0)

@@ -42,8 +42,8 @@ static char **duparg(char *const arr_0[], char *const arr[])
     char **p = malloc(sizeof(void *) * (n_0 + n + 1));
     for (; l < n_0; l++)
         p[l] = strdup(arr_0[l]);
-    for (; l < n; l++)
-        p[l] = strdup(arr[l]);
+    for (; l < n_0 + n; l++)
+        p[l] = strdup(arr[l - n_0]);
     p[l] = NULL;
     return p;
 }
@@ -209,14 +209,13 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     char **preargv = NULL;
     task_t *curr = task_current();
 
-    if ((ret = exec_info_init(&info)) < 0) goto clean_init_fail;
-    if ((ret = exec_file_open(&info, path, &n)) < 0) goto clean_open_fail;
+    if ((ret = exec_info_init(&info)) < 0) goto fail_init;
+    if ((ret = exec_file_open(&info, path, &n)) < 0) goto fail_open;
 
     {
         node_t *final;
         ret = exec_shebang_load_node(n, &final, &preargv);
-        if (ret < 0 && ret != -ENOEXEC)
-            goto clean;
+        if (ret < 0 && ret != -ENOEXEC) goto fail_shebang;
         n = final;
     }
 
@@ -233,7 +232,7 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     vm_space_t *oldvsp = curr->vsp;
     curr->vsp = vmm_new_space(0);
     write_cr3(curr->pgt = new_pgt());
-    if ((ret = exec_elf_load_node(n, &info, true))) goto clean;
+    if ((ret = exec_elf_load_node(n, &info, true))) goto fail_elf;
 
     void *bp, *sp;
     sp = bp = stack();
@@ -248,28 +247,28 @@ RETVAL(int) sys_execve(char *path, char *const argv[], char *const envp[])
     curr->did_exec = true;
     ptrace_event(PTRACE_EVENT_EXEC);
 
-clean:
-    if (preargv) {
-        for (int i = 0; preargv[i]; i++)
-            free(preargv[i]);
-        free(preargv);
-    }
-
-clean_open_fail:
-clean_init_fail:
+fail_elf:
     if (ret < 0) {
         write_cr3(oldpgt);
         curr->pgt = oldpgt;
         curr->vsp = oldvsp;
         return ret;
     }
+    
+    if (preargv) {
+        for (int i = 0; preargv[i]; i++)
+            free(preargv[i]);
+        free(preargv);
+    }
+fail_shebang:
+fail_open:
+fail_init:
     exec_info_fini(&info);
-    // TODO: apply info.sb_argv
+    if (ret < 0) return ret;
 
     DEBUGK(K_INFO, "execve: %s starts at %p\n", path,
            info.dlstart ? info.dlstart : info.entry);
     if (info.dlstart) arch_goto_user(sp, info.dlstart);
     arch_goto_user(sp, info.entry);
-
-    return ret;
+    __builtin_unreachable();
 }
