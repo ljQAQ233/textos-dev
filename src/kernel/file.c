@@ -699,7 +699,7 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
 {
     int ret;
     node_t *sn, *dn;
-    node_t *root;
+    struct superblk *sb;
     struct fs_openctx ctx = {0};
 
     ret = vfs_open(task_current()->pwd, src, 0, 0, &sn, &ctx);
@@ -716,10 +716,10 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     ret = vfs_open(task_current()->pwd, dst, O_DIRECTORY, 0, &dn, &ctx);
     if (ret < 0) return ret;
 
-    ret = fs_extract_mount(dev, &root);
+    ret = fs_mount_extract(dev, &sb);
     if (ret < 0) return ret;
 
-    return vfs_mount(dn, root);
+    return vfs_mount(dn, sb);
 }
 
 __SYSCALL_DEFINE2(int, mount2, const char *, src, const char *, dst)

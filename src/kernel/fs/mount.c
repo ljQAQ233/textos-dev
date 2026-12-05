@@ -4,7 +4,7 @@
 #include <textos/fs.h>
 #include <textos/fs/registry.h>
 
-int fs_mount_extract(devst_t *blkdev, node_t **root)
+int fs_mount_extract(devst_t *blkdev, superblk_t **root)
 {
     if (blkdev->type != DEV_BLK) return -EINVAL;
     if (blkdev->subtype != DEV_PART) return -EINVAL;
@@ -13,7 +13,7 @@ int fs_mount_extract(devst_t *blkdev, node_t **root)
     struct superblk *sb;
     for (; look->init; look++) {
         if (look->id == bpi->sysid && (sb = look->init(blkdev))) {
-            *root = sb->root;
+            *root = sb;
             return 0;
         }
     }

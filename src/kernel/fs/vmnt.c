@@ -1,6 +1,7 @@
+#include <textos/errno.h>
 #include <textos/fs.h>
-#include <textos/mm.h>
 #include <textos/klib/stack.h>
+#include <textos/mm.h>
 
 /*
  * 挂载点设计:
@@ -24,30 +25,31 @@ typedef struct
     stack_t chd;
 } mount_t;
 
-int vfs_mount(node_t *dir, node_t *root)
+int vfs_mount(node_t *dir, superblk_t *sb)
 {
-    if (!dir->mount)
+    if (!dir->mount) {
         dir->mount = malloc(sizeof(mount_t));
+        if (!dir->mount) return -ENOMEM;
+    }
 
     mount_t *mnt = dir->mount;
     stack_push(&mnt->chd, dir->child);
-    dir->child = root;
+    dir->child = sb->root;
     dir->attr |= FSA_MNT;
-    root->parent = dir;
+    sb->root->parent = dir;
     return 0;
 }
 
-int vfs_mount_to(char *path, node_t *root, int mode)
+int vfs_mount_to(char *path, superblk_t *sb, int mode)
 {
     int ret = 0;
     node_t *dir;
     struct fs_openctx ctx = {0};
 
     ret = vfs_open(NULL, path, O_DIRECTORY | O_CREAT, mode, &dir, &ctx);
-    if (ret < 0)
-        return ret;
+    if (ret < 0) return ret;
 
-    return vfs_mount(dir, root);
+    return vfs_mount(dir, sb);
 }
 
 int vfs_umount(node_t *dir)

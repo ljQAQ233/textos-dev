@@ -539,7 +539,7 @@ static proc_opts_t root_op = {
 /*
  * procfs initialization
  */
-node_t *__fs_init_procfs()
+superblk_t *__fs_init_procfs(devst_t *null)
 {
     node_t *node;
     devst_t *anony = dev_new();
@@ -572,7 +572,7 @@ node_t *__fs_init_procfs()
     node = sb->root = procfs_nodeget(root);
     node->parent = node;
     node->refer = 1;
-    return node;
+    return sb;
 }
 
 fs_opts_t __procfs_op = {

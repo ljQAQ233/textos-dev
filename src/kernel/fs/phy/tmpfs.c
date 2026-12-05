@@ -331,7 +331,7 @@ static void *tmpfs_mmap(node_t *this, vm_region_t *vm, struct fs_openctx *openct
 /*
  * tmpfs initialization
  */
-node_t *__fs_init_tmpfs()
+superblk_t *__fs_init_tmpfs(devst_t *null)
 {
     node_t *root;
     devst_t *anony = dev_new();
@@ -348,7 +348,7 @@ node_t *__fs_init_tmpfs()
     root = sb->root = tmpfs_nodenew(sb, "", S_IFDIR | 0777, NODEV);
     root->refer = 1;
     root->parent = root;
-    return root;
+    return sb;
 }
 
 fs_opts_t __tmpfs_op = {
