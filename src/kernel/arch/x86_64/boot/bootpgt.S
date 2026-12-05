@@ -1,6 +1,6 @@
 .globl __bootpgt
 
-.section .boot.data
+.section .boot.data, "a"
 
 .align 0x1000
 

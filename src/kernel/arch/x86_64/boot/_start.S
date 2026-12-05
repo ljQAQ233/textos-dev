@@ -4,7 +4,7 @@
 
 .extern _mb1_start
 
-.section .boot.text
+.section .boot.text, "ax"
 .globl _start
 _start:
     cmpl $MULTIBOOT_BOOTLOADER_MAGIC, %eax
