@@ -9,6 +9,8 @@ enum
 {
     FS_FAT32,
     FS_MINIX,
+    FS_TMPFS,
+    FS_PROCFS,
     FS_END,
 };
 
@@ -262,8 +264,8 @@ int vfs_generic_poll_setup(node_t *this, struct fs_poller *poller);
 int vfs_generic_poll_teardown(node_t *this, struct fs_poller *poller);
 
 // mnt.c
-int vfs_mount(node_t *dir, node_t *root);
-int vfs_mount_to(char *path, node_t *root, int mode);
+int vfs_mount(node_t *dir, superblk_t *root);
+int vfs_mount_to(char *path, superblk_t *sb, int mode);
 int vfs_umount(node_t *dir);
 
 /**

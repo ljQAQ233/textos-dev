@@ -11,6 +11,7 @@ SRCS += fs/vopts_chown.c
 SRCS += fs/vopts_mmap.c
 SRCS += fs/poll.c
 SRCS += fs/vopts_links.c
+SRCS += fs/registry.c
 SRCS += fs/vperm.c
 SRCS += fs/vmnt.c
 SRCS += fs/mount.c

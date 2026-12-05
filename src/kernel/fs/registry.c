@@ -1,0 +1,22 @@
+#include <textos/fs.h>
+#include <textos/fs/registry.h>
+
+extern superblk_t *__fs_init_fat32(devst_t *dev);
+extern superblk_t *__fs_init_minix(devst_t *dev);
+extern superblk_t *__fs_init_tmpfs(devst_t *null);
+extern superblk_t *__fs_init_procfs(devst_t *null);
+
+// clang-format off
+static struct fs_registry registry[] = {
+    [FS_FAT32]  = { "fat32", 0xc,  __fs_init_fat32},
+    [FS_MINIX]  = { "minix", 0x81, __fs_init_minix},
+    [FS_TMPFS]  = { "tmp",   -1,   __fs_init_tmpfs},
+    [FS_PROCFS] = { "proc",  -1,   __fs_init_procfs},
+    [FS_END]    = { "endsym", 0,   NULL},
+};
+// clang-format on
+
+struct fs_registry *fs_registry_get()
+{
+    return registry;
+}
