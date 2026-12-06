@@ -7,7 +7,6 @@
 #include <textos/dev/tty/tty.h>
 #include <textos/errno.h>
 
-__CMDLINE_USED("console");
 static dev_opts_t *op;
 extern struct tty *__fgtty;
 
