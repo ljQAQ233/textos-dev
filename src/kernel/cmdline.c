@@ -31,12 +31,27 @@ static bool key_cmp(const char *str, const char *key)
 
 void __cmdline_pre()
 {
-    struct multiboot_info *b = binfo_get();
-    if (~b->flags & MULTIBOOT_INFO_CMDLINE) {
+    char *cmdline = NULL;
+    switch (bmode_get()) {
+    case BOOT_MB1: {
+        struct multiboot_info *b = binfo_get();
+        if (b->flags & MULTIBOOT_INFO_CMDLINE)
+            cmdline = (char *)(addr_t)b->cmdline;
+        break;
+    }
+    case BOOT_EFI: {
+        bconfig_t *b = binfo_get();
+        cmdline = b->cmdline;
+        break;
+    }
+    default:
+        break;
+    }
+
+    if (!cmdline) {
         DEBUGK(K_INFO, "cmdline not provided by multiboot\n");
         return;
     }
-    char *cmdline = (char *)(addr_t)b->cmdline;
 
     _cmdline_size = strlen(cmdline) + 1;
     if (_cmdline_size >= __kern_cmdline_max - __kern_cmdline_base)
@@ -53,7 +68,7 @@ void __cmdline_pre()
         strncpy(snapshot, _cmdline, sizeof(snapshot) - 1);
         snapshot[sizeof(snapshot) - 1] = '\0';
         DEBUGK(K_INFO, "cmdline accepts %lu bytes totally\n", _cmdline_size);
-        DEBUGK(K_INFO, "cmdline snapshot = '%s'\n", b->cmdline);
+        DEBUGK(K_INFO, "cmdline snapshot = '%s'\n", snapshot);
     }
 }
 
