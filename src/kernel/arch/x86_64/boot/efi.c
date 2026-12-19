@@ -10,12 +10,13 @@ static __bdata size_t descsiz;
 
 #define to_len(pgs) (EFI_PAGE_SIZE * (pgs))
 #define to_pgs(len) ((len) / EFI_PAGE_SIZE)
+#define get_desc(i) (descs + i * descsiz)
 
 static __bcode void reskern(addr_t kern_start, addr_t kern_end)
 {
     for (int i = 0; i < desccnt; i++)
     {
-        EFI_MEMORY_DESCRIPTOR *desc = (void *)descs + descsiz * i;
+        EFI_MEMORY_DESCRIPTOR *desc = get_desc(i);
         addr_t start = desc->PhysicalStart;
         addr_t end   = desc->PhysicalStart + to_len(desc->NumberOfPages);
         if (end <= kern_start || start >= kern_end)
@@ -54,13 +55,10 @@ static __bcode void reskern(addr_t kern_start, addr_t kern_end)
 
 static __bcode void *getpage()
 {
-    EFI_MEMORY_DESCRIPTOR *map = (void *)descs;
-    for (int i = 0; i < desccnt; i++, map++)
-    {
-        if (!map->PhysicalStart || !map->NumberOfPages)
-            continue;
-        if (map->Type == EfiConventionalMemory)
-        {
+    for (int i = 0; i < desccnt; i++) {
+        EFI_MEMORY_DESCRIPTOR *map = get_desc(i);
+        if (!map->PhysicalStart || !map->NumberOfPages) continue;
+        if (map->Type == EfiConventionalMemory) {
             addr_t res = map->PhysicalStart;
             map->PhysicalStart += to_len(1);
             map->NumberOfPages -= 1;
