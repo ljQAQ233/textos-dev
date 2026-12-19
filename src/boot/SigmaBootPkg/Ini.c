@@ -1,3 +1,4 @@
+#include <Library/BaseMemoryLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -7,7 +8,7 @@
 #include <File.h>
 #include <Ini.h>
 
-enum {
+typedef enum {
   KEY,
   VAL,
   COMMENT,
@@ -19,11 +20,12 @@ IniParseLine (
   CHAR8     *Line
   )
 {
-  CHAR8    *Pointer = Line;
-  CHAR8    *KeyStart = Pointer;
-  CHAR8    *ValueStart = 0;
-  UINT64   KeyLength = 0, ValueLength = 0;
-  UINT64   Current     = KEY;
+  CHAR8    *Pointer    = Line;
+  CHAR8    *KeyStart   = Pointer;
+  CHAR8    *ValueStart = NULL;
+  UINT64   KeyLength   = 0;
+  UINT64   ValueLength = 0;
+  INI_CUR  Current     = KEY;
   BOOLEAN  InSentences = FALSE;
 
   while (*Pointer != '\n' && *Pointer != '\0') {
@@ -33,12 +35,17 @@ IniParseLine (
 
     switch (*Pointer) {
       case ' ':
-        if ((Current == KEY) && !InSentences) {
-          KeyStart++;
-        } else if ((Current == VAL) && !InSentences) {
-          ValueStart++;
+        if (InSentences) {
+          if (Current == VAL) {
+            ValueLength++;
+          }
+        } else {
+          if (Current == KEY) {
+            KeyStart++;
+          } else if (Current == VAL) {
+            ValueStart++;
+          }
         }
-
         break;
 
       case '=':
@@ -80,10 +87,12 @@ Summary:
   KV_TABLE  *New = AllocateZeroPool (sizeof (KV_TABLE));
 
   New->Key = AllocateZeroPool (KeyLength + 1);
-  AsciiStrnCpy (New->Key, KeyStart, KeyLength);
-  New->Value = AllocateZeroPool (ValueLength + 1);
-  AsciiStrnCpy (New->Value, ValueStart, ValueLength);
-  DEBUG ((DEBUG_INFO, "[INFO] Key : %a , Value : %a\n", New->Key, New->Value));
+  CopyMem (New->Key, KeyStart, KeyLength);
+  New->Key[KeyLength] = '\0';
+
+  New->Value = AllocatePool (ValueLength + 1);
+  CopyMem (New->Value, ValueStart, ValueLength);
+  New->Value[ValueLength] = '\0';
 
   New->Next = Ini->Kvs;
   Ini->Kvs  = New;
@@ -162,6 +171,7 @@ IniGetStringChar16S (
     if (Default == NULL) {
       return EFI_NOT_FOUND;
     }
+
     Value = Default;
   }
 
