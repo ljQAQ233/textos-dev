@@ -1,4 +1,5 @@
 #include <Library/MemoryAllocationLib.h>
+#include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Uefi.h>
 
@@ -19,7 +20,8 @@ IniParseLine (
   )
 {
   CHAR8    *Pointer = Line;
-  CHAR8    *KeyStart = Pointer, *ValueStart = 0;
+  CHAR8    *KeyStart = Pointer;
+  CHAR8    *ValueStart = 0;
   UINT64   KeyLength = 0, ValueLength = 0;
   UINT64   Current     = KEY;
   BOOLEAN  InSentences = FALSE;
@@ -94,6 +96,8 @@ IniLoad (
   OUT INI_INFO  *IniInfo
   )
 {
+  CHAR8              *IniRaw;
+  UINTN              Len;
   EFI_FILE_PROTOCOL  *File;
 
   if ((IniInfo == NULL) || (Path == NULL)) {
@@ -106,12 +110,9 @@ IniLoad (
   IniInfo->Kvs   = NULL;
 
   ERR_RETS (FileOpen (Path, O_READ, &File));
-
-  CHAR8  *IniRaw;
-
   ERR_RETS (FileAutoRead (File, (VOID **)&IniRaw, NULL));
 
-  UINTN  Len = AsciiStrLen (IniRaw);
+  Len = AsciiStrLen (IniRaw);
 
   for (UINTN i = 0; i < Len; i++) {
     if ((IniRaw[i] == '\n') || (i == 0)) {
@@ -152,25 +153,36 @@ IniGetStringChar16S (
   OUT CHAR16   **String
   )
 {
-  EFI_STATUS  Status = EFI_SUCCESS;
+  EFI_STATUS  Status;
+  UINTN       Len;
+  CHAR8       *Value;
 
-  CHAR8  *Value = IniGet (Ini, Key);
-
+  Value = IniGet (Ini, Key);
   if ((Value == NULL) || (AsciiStrCmp (Value, "NULL") == 0)) {
-    Status = EFI_NOT_FOUND;
-    Value  = Default;
+    if (Default == NULL) {
+      return EFI_NOT_FOUND;
+    }
+    Value = Default;
   }
 
-  UINTN  Len = AsciiStrLen (Value);
+  Len = AsciiStrLen (Value);
 
-  *String = AllocateZeroPool ((Len + 1) * sizeof (CHAR16));
-  if (*String == NULL) {
-    return EFI_OUT_OF_RESOURCES;
+  *String = NULL;
+  Status  = gBS->AllocatePool (
+                   EfiLoaderData,
+                   (Len + 1) * sizeof (CHAR16),
+                   (VOID **)String
+                   );
+  if (EFI_ERROR (Status)) {
+    return Status;
   }
 
-  AsciiStrToUnicodeStr (Value, *String);
+  Status = AsciiStrToUnicodeStrS (Value, *String, Len + 1);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
 
-  return Status;
+  return EFI_SUCCESS;
 }
 
 CHAR16 *
