@@ -33,5 +33,6 @@ SRCS += fs/procfs/pid.c
 SRCS += fs/procfs/self.c
 SRCS += fs/procfs/version.c
 SRCS += fs/procfs/catmeow.c
+SRCS += fs/procfs/cmdline.c
 
 SRCS += fs/sockfs/sockfs.c

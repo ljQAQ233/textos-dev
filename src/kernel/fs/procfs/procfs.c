@@ -74,6 +74,7 @@ extern proc_opts_t procfs_pid_op;
 extern proc_opts_t procfs_self_op;
 extern proc_opts_t procfs_version_op;
 extern proc_opts_t procfs_catmeow_op;
+extern proc_opts_t procfs_cmdline_op;
 
 bool procfs_dir_emit(dirctx_t *ctx, const char *name, size_t len, u64 ino,
                      unsigned type)
@@ -563,6 +564,7 @@ superblk_t *__fs_init_procfs(devst_t *null)
 
     // clang-format off
     proc_create("meow",        IRALL | S_IFREG, NULL, &procfs_catmeow_op);
+    proc_create("cmdline",     IRALL | S_IFREG, NULL, &procfs_cmdline_op);
     proc_create("version",     IRALL | S_IFREG, NULL, &procfs_version_op);
     proc_create("cpuinfo",     IRALL | S_IFREG, NULL, &procfs_def_op);
     proc_create("filesystems", IRALL | S_IFREG, NULL, &procfs_def_op);
