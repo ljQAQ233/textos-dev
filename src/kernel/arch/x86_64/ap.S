@@ -149,8 +149,12 @@ gdt_reloaded:
     movq %rax, %cr4
     
     movabs $ap_main, %rax
-    push %rax
-    ret
+    andq $-16, %rsp
+    call *%rax
+ap_halt:
+    cli
+    hlt
+    jmp ap_halt
 
 .balign 8 
 fakeif:

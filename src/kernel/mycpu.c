@@ -19,7 +19,8 @@ void mycpu_init()
         memcpy(base, __mycpu_start, mysz);
         get_cpu_base(i) = (addr_t)(base - __mycpu_start);
         get_cpu_var(i, cpu_id) = i;
-        get_cpu_var(i, cpu_kstk) = (addr_t)vmm_allocpages(8, PE_P | PE_RW);
+        get_cpu_var(i, cpu_kstk) =
+            (addr_t)vmm_allocpages(8, PE_P | PE_RW) + 8 * PAGE_SIZE;
         DEBUGK(K_DEBUG, "mycpu[#%d] base at %p\n", i, base);
     }
     arch_mycpu_init();
