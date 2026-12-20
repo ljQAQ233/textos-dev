@@ -137,7 +137,7 @@ gdt_reloaded:
     /* setup stack */
     movabs $cpu_kstk, %rax
     movq %gs:(%rax), %rsp
-    movq %rsp, %rbp
+    xorq %rbp, %rbp
     
     /* enable SSE */
     movq %cr0, %rax

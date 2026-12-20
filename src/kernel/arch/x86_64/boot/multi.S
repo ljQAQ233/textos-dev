@@ -107,7 +107,7 @@ _long_mode:
 
     /* c environment */
     movl $_stack_top, %esp
-    movl $_stack_top, %ebp
+    xorl %ebp, %ebp
     movl _args + 0, %edi
     movl _args + 4, %esi
     call __multi64
