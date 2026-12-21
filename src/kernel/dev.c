@@ -196,7 +196,8 @@ static void dev_info_dump(devst_t *dev)
     DEBUGK(K_DEBUG | K_CONT, "%- 4s type=%s opts=%c%c%c%c%c\n", dev->name,
            dev_typestr(dev->type), statof(dev->op->read, 'r'),
            statof(dev->op->write, 'w'), statof(dev->op->ioctl, 'i'),
-           statof(dev->op->mmap, 'm'), statof(dev->op->poll_setup, 'p'));
+           dev->op->mmap != dev_mmap_stub ? 'm' : '-',
+           dev->op->poll_setup != dev_poll_setup_stub ? 'p' : '-');
 }
 
 void dev_debug_list()
