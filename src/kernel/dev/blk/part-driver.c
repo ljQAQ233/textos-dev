@@ -41,6 +41,7 @@ static dev_opts_t blk_part_op = {
     .bread = blk_part_read,
     .bwrite = blk_part_write,
     .ioctl = blk_part_ioctl,
+    .driver_name = "blk-part",
 };
 
 void blk_part_getops(dev_opts_t **pp)

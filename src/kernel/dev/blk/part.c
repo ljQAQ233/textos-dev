@@ -17,7 +17,7 @@ static int blk_part_fillinfo(struct blk_part *part, struct blk_part_info *info)
  * @brief scan partitions on a block device `blkdev` and register subdevice
  *
  * @param blkdev block device
- * @return the count of subdevice which re created
+ * @return the count of subdevice created
  */
 int blk_part_scan(devst_t *blkdev)
 {
@@ -29,20 +29,20 @@ int blk_part_scan(devst_t *blkdev)
         return -1;
     }
 
-    int i = 0;
+    int cnt = 0;
     struct blk_mbr *mbr = (struct blk_mbr *)blk->blk;
     struct blk_part *ptab = (struct blk_part *)mbr->ptab;
-    for (; i < 4; i++) {
+    for (int i = 0; i < 4; i++) {
         struct blk_part *part = &ptab[i];
         if (!part->sysid) continue;
         struct blk_part_info *info = malloc(sizeof(struct blk_part_info));
         if (!info) break;
         blk_part_fillinfo(part, info);
-        blk_part_register(blkdev, info, i);
+        blk_part_register(blkdev, info, cnt++);
     }
-    DEBUGK(K_INFO, "total %d part(s) found\n", i);
+    DEBUGK(K_INFO, "total %d part(s) found\n", cnt);
     brelse(blk);
-    return i;
+    return cnt;
 }
 
 int blk_part_register(devst_t *blkdev, struct blk_part_info *info, int scan_idx)
