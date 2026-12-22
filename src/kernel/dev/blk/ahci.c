@@ -1,15 +1,21 @@
 // AHCI (Advance Host Controller Interface)
 // All page number refers to Spec, Rev. 1.3.1: Serial ATA AHCI
-#include <textos/mm/vmm.h>
-#include <textos/mm/map.h>
-#include <textos/mm/heap.h>
-#include <textos/dev/pci.h>
+#include <textos/dev.h>
+#include <textos/dev/blk/part.h>
 #include <textos/dev/buffer.h>
+#include <textos/dev/pci.h>
+#include <textos/errno.h>
+#include <textos/ioctl.h>
 #include <textos/klib/list.h>
 #include <textos/klib/string.h>
+#include <textos/klib/vsprintf.h>
+#include <textos/mm/heap.h>
+#include <textos/mm/map.h>
+#include <textos/mm/vmm.h>
 
-#define cutl(x) ((u32)((u64)x & 0xffffffff))
-#define cuth(x) (cutl((u64)x >> 32))
+#define cutl(x)    ((u32)((u64)x & 0xffffffff))
+#define cuth(x)    (cutl((u64)x >> 32))
+#define cutb(x, i) ((x >> (i << 3)) & 0xff)
 
 // FIS - Frame Information Structure
 typedef enum
@@ -188,9 +194,9 @@ struct hba_port
 } _packed;
 
 // SEE 3.3.8 Offset 20h: PxTFD – Port x Task File Data
-#define ATA_CB_STAT_BSY  0x80 // busy
-#define ATA_CB_STAT_DRQ  0x08 // data request
-#define ATA_CB_STAT_ERR  0x01 // error (ATA)
+#define ATA_CB_STAT_BSY 0x80 // busy
+#define ATA_CB_STAT_DRQ 0x08 // data request
+#define ATA_CB_STAT_ERR 0x01 // error (ATA)
 
 struct hba_mem
 {
@@ -257,10 +263,15 @@ struct cmd_tbl
         prdt_entry[248]; // Physical region descriptor table entries, 0 ~ 65535
 };
 
-#define ATA_CMD_IDENTIFY 0xEC
+#define ATA_CMD_READ_DMA      0xC8
+#define ATA_CMD_READ_DMA_EXT  0X25
+#define ATA_CMD_WRITE_DMA     0XCA
+#define ATA_CMD_WRITE_DMA_EXT 0X35
+#define ATA_CMD_IDENTIFY      0xEC
 
 struct ahci
 {
+    devst_t *dev;
     uint nrport;
     list_t l_port;
     addr_t _free_clb_phy;
@@ -285,6 +296,7 @@ struct port
     int idx;
     ahci_type_t type;
     struct ahci *ahci;
+    devst_t *dev;
     volatile struct hba_port *hp;
     list_t l_port;
 
@@ -339,6 +351,7 @@ static void alloc_fis(struct ahci *a, addr_t *pa, void **va)
 static void alloc_ctba(addr_t *pa, struct cmd_tbl **va)
 {
     vmm_allocpv(1, (addr_t *)va, pa);
+    memset(*va, 0, PAGE_SIZE);
 }
 
 static void stop_port(volatile struct hba_port *hp)
@@ -369,6 +382,14 @@ static int get_port_slot(volatile struct hba_port *hp)
     return -1;
 }
 
+static void set_prdt_by_buffer(struct prdt_entry *prdt, buffer_t *bdma)
+{
+    prdt->dbc = bdma->siz - 1;
+    prdt->dba = cutl(bdma->phy);
+    prdt->dbau = cuth(bdma->phy);
+    prdt->i = 0;
+}
+
 static void ahci_ident_port(struct port *port)
 {
     volatile struct hba_port *hp = port->hp;
@@ -376,11 +397,9 @@ static void ahci_ident_port(struct port *port)
     buffer_t *bdma = bdma_alloc(512);
     struct cmd_hdr *hdr = &port->clb[slot];
     struct fis_reg_h2d *fis = (struct fis_reg_h2d *)port->ctbl[slot]->cfis;
-    struct prdt_entry *prdt = (struct prdt_entry *)&port->ctbl[slot]->prdt_entry[0];
-    prdt->dbc = bdma->siz - 1;
-    prdt->dba = cutl(bdma->phy);
-    prdt->dbau = cuth(bdma->phy);
-    prdt->i = 0;
+    struct prdt_entry *prdt =
+        (struct prdt_entry *)&port->ctbl[slot]->prdt_entry[0];
+    set_prdt_by_buffer(prdt, bdma);
     hdr->prdtl = 1;
     memset(fis, 0, sizeof(struct fis_reg_h2d));
     fis->fis_type = FIS_TYPE_REG_H2D;
@@ -436,6 +455,26 @@ static void ahci_init_port(struct port *port)
     start_port(port->hp);
 }
 
+static dev_opts_t ahci_op;
+
+static void ahci_setup_dev(struct port *port)
+{
+    static char ch = 'a';
+    char name[16] = {'s', 'd', ch++, '\0'};
+    devst_t *dev = dev_new();
+    dev->name = strdup(name);
+    dev->type = DEV_BLK;
+    dev->subtype = DEV_AHCI_DISK;
+    dev->pdata = port;
+    dev->op = &ahci_op;
+    dev_register(NULL, dev);
+
+    port->dev = dev;
+    DEBUGK(K_INFO, "AHCI port %d assigned as %s\n", port->idx, name);
+
+    blk_part_scan(dev);
+}
+
 static void ahci_init_ports(struct ahci *ahci)
 {
     list_t *ptr;
@@ -444,6 +483,7 @@ static void ahci_init_ports(struct ahci *ahci)
         struct port *port = CR(ptr, struct port, l_port);
         ahci_init_port(port);
         ahci_ident_port(port);
+        ahci_setup_dev(port);
     }
 }
 
@@ -522,6 +562,75 @@ static void ahci_init_ctrl(struct ahci *ahci, pci_idx_t *pi)
     ahci_probe_port(ahci);
     ahci_init_ports(ahci);
 }
+
+static int ahci_disk_read(devst_t *dev, blkno_t no, buffer_t *b, blkcnt_t cnt,
+                          ...)
+{
+    struct port *port = dev->pdata;
+    volatile struct hba_port *hp = port->hp;
+    int slot = get_port_slot(hp);
+    struct cmd_hdr *hdr = &port->clb[slot];
+    struct fis_reg_h2d *fis = (struct fis_reg_h2d *)port->ctbl[slot]->cfis;
+    struct prdt_entry *prdt =
+        (struct prdt_entry *)&port->ctbl[slot]->prdt_entry[0];
+    set_prdt_by_buffer(prdt, b);
+    hdr->cfl = sizeof(struct fis_reg_h2d) / sizeof(u32);
+    hdr->w = 0;
+    hdr->prdtl = 1;
+    memset(fis, 0, sizeof(struct fis_reg_h2d));
+    fis->fis_type = FIS_TYPE_REG_H2D;
+    fis->countl = cutb(cnt, 0);
+    fis->counth = cutb(cnt, 1);
+    fis->command = ATA_CMD_READ_DMA;
+    fis->device = 0x40; // lba mode
+    fis->c = 1;         // send to cmd reg
+    fis->lba0 = cutb(no, 0);
+    fis->lba1 = cutb(no, 1);
+    fis->lba2 = cutb(no, 2);
+    fis->lba3 = cutb(no, 3);
+    // wait for sending a new cmd
+    while (hp->tfd & (ATA_CB_STAT_BSY | ATA_CB_STAT_DRQ))
+        ;
+    hp->ci |= 1 << slot;
+
+    for (;;) {
+        if ((hp->ci & (1 << slot)) == 0) break;
+        if (hp->is & (1 << 30)) break;
+    }
+    if (hp->is & (1 << 30)) return -1;
+    return cnt;
+}
+
+static int ahci_disk_write(devst_t *dev, blkno_t no, buffer_t *b, blkcnt_t cnt,
+                           ...)
+{
+    return cnt;
+}
+
+static int ahci_disk_ioctl(devst_t *dev, int req, void *argp, ...)
+{
+    switch (req) {
+    case BLKSSZGET:
+        *((int *)argp) = 512;
+        return 0;
+    default:
+        (void)dev;
+        return -EINVAL;
+    }
+}
+    
+static void ahci_disk_mkname(devst_t *dev, char res[32], int nr)
+{
+    sprintf(res, "%s%d", dev->name, nr);
+}
+
+static dev_opts_t ahci_op = {
+    .bread = ahci_disk_read,
+    .bwrite = ahci_disk_write,
+    .ioctl = ahci_disk_ioctl,
+    .mkname = ahci_disk_mkname,
+    .driver_name = "ahci",
+};
 
 struct ahci __ahci[1];
 
