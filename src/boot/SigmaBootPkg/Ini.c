@@ -49,9 +49,11 @@ IniParseLine (
         break;
 
       case '=':
-        InSentences = FALSE;
-        Current     = VAL;
-        ValueStart  = Pointer + 1;
+        if (Current == KEY) {
+          InSentences = FALSE;
+          Current     = VAL;
+          ValueStart  = Pointer + 1;
+        }
         break;
 
       /* Check if it is the sign of comments */
@@ -82,6 +84,10 @@ Summary:
   if (ValueLength == 0) {
     ValueStart  = "NULL";
     ValueLength = AsciiStrLen (ValueStart);
+  } else {
+    while (ValueStart[ValueLength - 1] == ' ' && ValueLength > 0) {
+      ValueLength--;
+    }
   }
 
   KV_TABLE  *New = AllocateZeroPool (sizeof (KV_TABLE));
