@@ -604,6 +604,38 @@ static int ahci_disk_read(devst_t *dev, blkno_t no, buffer_t *b, blkcnt_t cnt,
 static int ahci_disk_write(devst_t *dev, blkno_t no, buffer_t *b, blkcnt_t cnt,
                            ...)
 {
+    struct port *port = dev->pdata;
+    volatile struct hba_port *hp = port->hp;
+    int slot = get_port_slot(hp);
+    struct cmd_hdr *hdr = &port->clb[slot];
+    struct fis_reg_h2d *fis = (struct fis_reg_h2d *)port->ctbl[slot]->cfis;
+    struct prdt_entry *prdt =
+        (struct prdt_entry *)&port->ctbl[slot]->prdt_entry[0];
+    set_prdt_by_buffer(prdt, b);
+    hdr->cfl = sizeof(struct fis_reg_h2d) / sizeof(u32);
+    hdr->w = 1;
+    hdr->prdtl = 1;
+    memset(fis, 0, sizeof(struct fis_reg_h2d));
+    fis->fis_type = FIS_TYPE_REG_H2D;
+    fis->countl = cutb(cnt, 0);
+    fis->counth = cutb(cnt, 1);
+    fis->command = ATA_CMD_WRITE_DMA;
+    fis->device = 0x40; // lba mode
+    fis->c = 1;         // send to cmd reg
+    fis->lba0 = cutb(no, 0);
+    fis->lba1 = cutb(no, 1);
+    fis->lba2 = cutb(no, 2);
+    fis->lba3 = cutb(no, 3);
+    // wait for sending a new cmd
+    while (hp->tfd & (ATA_CB_STAT_BSY | ATA_CB_STAT_DRQ))
+        ;
+    hp->ci |= 1 << slot;
+
+    for (;;) {
+        if ((hp->ci & (1 << slot)) == 0) break;
+        if (hp->is & (1 << 30)) break;
+    }
+    if (hp->is & (1 << 30)) return -1;
     return cnt;
 }
 

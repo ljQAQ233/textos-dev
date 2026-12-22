@@ -29,6 +29,7 @@ enum sub_type
     DEV_NETIF,
     DEV_ANONY,
     DEV_EVENT,
+    DEV_AHCI_DISK,
 };
 
 struct dev_opts
