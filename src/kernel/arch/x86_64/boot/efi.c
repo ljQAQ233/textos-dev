@@ -92,6 +92,8 @@ __bcode void __efi64(long magic, long info)
     desccnt = i->desccnt;
     descsiz = i->descsiz;
     reskern(b->load_base, b->load_base + b->load_size);
+    /* reserve low memory for the AP trampoline, see ap.S (lma) */
+    reskern(0x1000, 0x40000);
 
     // expect + offset = real
     addr_t expect_entry = fq(_start);

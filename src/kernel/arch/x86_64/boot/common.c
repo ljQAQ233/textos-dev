@@ -57,35 +57,33 @@ static __bcode int mappage(addr_t pa, addr_t va, int flag)
 static __bcode int maprange(addr_t pa, addr_t va, size_t size, int flag)
 {
     for (size_t off = 0; off < size; off += PAGE_SIZE)
-        if (mappage(pa + off, va + off, flag) < 0)
-            return -1;
+        if (mappage(pa + off, va + off, flag) < 0) return -1;
     return 0;
 }
 
 static __bcode void flush_tlb(void)
 {
     addr_t cr3;
-    __asm__ __volatile__(
+    __asm__ __volatile__( //
         "mov %%cr3, %0\n"
         "mov %0, %%cr3\n"
         : "=r"(cr3)
         :
-        : "memory"
-    );
+        : "memory");
 }
 
-__bcode void __common64(long magic, long info, getpage_t *getpage, addr_t offset)
+__bcode void __common64(long magic, long info, getpage_t *getpage,
+                        addr_t offset)
 {
     boot_getpage = getpage;
     boot_offset = offset;
 
     addr_t maps[3][3] = {
-        { fq(__kx_start), fq(__kx_end), 1 },
-        { fq(__kr_start), fq(__kr_end), 2 },
-        { fq(__kw_start), fq(__kw_end), 3 },
+        {fq(__kx_start), fq(__kx_end), 1},
+        {fq(__kr_start), fq(__kr_end), 2},
+        {fq(__kw_start), fq(__kw_end), 3},
     };
-    for (int i = 0 ; i < 3 ; i++)
-    {
+    for (int i = 0; i < 3; i++) {
         addr_t vstart = align_dn(maps[i][0], PAGE_SIZE);
         addr_t vend = align_up(maps[i][1], PAGE_SIZE);
         addr_t pstart = vstart - fq(__vbase) + offset;
