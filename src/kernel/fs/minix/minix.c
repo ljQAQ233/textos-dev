@@ -880,7 +880,7 @@ static int ulog2(uint x)
 
 fs_opts_t MINIX_OP;
 
-superblk_t *MINIX_INIT(devst_t *dev, buffer_t *blk)
+int MINIX_INIT(devst_t *dev, buffer_t *blk, superblk_t **super)
 {
     minix_super_t *msb = malloc(sizeof(minix_super_t));
     memcpy(msb, blk->blk, SUPER_ONDISK);
@@ -921,11 +921,12 @@ superblk_t *MINIX_INIT(devst_t *dev, buffer_t *blk)
     sb->root = minix_nodeget(sb, root, 1, "/");
     sb->root->parent = sb->root;
     sb->root->refer = 1;
-    return sb;
+    *super = sb;
+    return 0;
 
 fail:
     if (msb) free(msb);
-    return NULL;
+    return -EINVAL;
 }
 
 fs_opts_t MINIX_OP = {

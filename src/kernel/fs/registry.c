@@ -1,10 +1,10 @@
 #include <textos/fs.h>
 #include <textos/fs/registry.h>
 
-extern superblk_t *__fs_init_fat32(devst_t *dev);
-extern superblk_t *__fs_init_minix(devst_t *dev);
-extern superblk_t *__fs_init_tmpfs(devst_t *null);
-extern superblk_t *__fs_init_procfs(devst_t *null);
+extern int __fs_init_fat32(devst_t *dev, superblk_t **super);
+extern int __fs_init_minix(devst_t *dev, superblk_t **super);
+extern int __fs_init_tmpfs(devst_t *null, superblk_t **super);
+extern int __fs_init_procfs(devst_t *null, superblk_t **super);
 
 // clang-format off
 static struct fs_registry registry[] = {

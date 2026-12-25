@@ -1,31 +1,32 @@
 #include <textos/dev.h>
 #include <textos/dev/buffer.h>
+#include <textos/errno.h>
 
 #include "minix.h"
 
-superblk_t *__fs_init_minix(devst_t *dev)
+int __fs_init_minix(devst_t *dev, superblk_t **super)
 {
     buffer_t *blk;
     u16 *pmagic;
-    superblk_t *sb;
+    int ret;
     blk = bread(dev, 1024, 1);
     if (blk == NULL) {
         DEBUGK(K_ERROR, "cannot read minix superblock\n");
-        return NULL;
+        return -EIO;
     }
 
     pmagic = (u16 *)(blk->blk + V1_SUPER_MAGIC_OFFSET);
     if (*pmagic == MINIX_V1) {
-        sb = __fs_init_minix1(dev, blk);
+        ret = __fs_init_minix1(dev, blk, super);
     } else if (*pmagic == MINIX_V2) {
-        sb = NULL;
+        ret = -ENODEV;
     } else {
         pmagic = (u16 *)(blk->blk + V3_SUPER_MAGIC_OFFSET);
         if (*pmagic == MINIX_V3)
-            sb = __fs_init_minix3(dev, blk);
+            ret = __fs_init_minix3(dev, blk, super);
         else
-            sb = NULL;
+            ret = -EINVAL;
     }
     brelse(blk);
-    return sb;
+    return ret;
 }

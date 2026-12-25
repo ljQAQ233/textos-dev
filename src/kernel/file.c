@@ -702,6 +702,12 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     struct superblk *sb;
     struct fs_openctx ctx = {0};
 
+    if (task_current()->euid != 0) return -EPERM;
+
+    // try to mount pseudo filesystem
+    ret = fs_mount_extract(NULL, filesystemtype, &sb);
+    if (ret >= 0) return 0;
+
     ret = vfs_open(task_current()->pwd, src, 0, 0, &sn, &ctx);
     if (ret < 0) return ret;
 
@@ -716,7 +722,7 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     ret = vfs_open(task_current()->pwd, dst, O_DIRECTORY, 0, &dn, &ctx);
     if (ret < 0) return ret;
 
-    ret = fs_mount_extract(dev, &sb);
+    ret = fs_mount_extract(dev, filesystemtype, &sb);
     if (ret < 0) return ret;
 
     return vfs_mount(dn, sb);

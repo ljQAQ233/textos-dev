@@ -39,7 +39,7 @@ static inline node_t *sockfs_init_root(node_t *p)
     return p;
 }
 
-node_t *__fs_init_sockfs()
+int __fs_init_sockfs(devst_t *null, superblk_t **super)
 {
     devst_t *anony = dev_new();
     dev_register_anony(anony);
@@ -50,7 +50,9 @@ node_t *__fs_init_sockfs()
     sb.root = NULL;
     sb.op = &__sockfs_op;
     sb.sbi = &sbi;
-    return sb.root = sockfs_init_root(&sockfs_root);
+    sb.root = sockfs_init_root(&sockfs_root);
+    *super = &sb;
+    return 0;
 }
 
 struct fs_opts __sockfs_op = {

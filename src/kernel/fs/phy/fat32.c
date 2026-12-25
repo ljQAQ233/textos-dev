@@ -1684,7 +1684,7 @@ static int fat32_seekdir(node_t *dir, dirctx_t *ctx, size_t *pos)
 
 fs_opts_t __fat32_opts;
 
-superblk_t *__fs_init_fat32(devst_t *dev)
+int __fs_init_fat32(devst_t *dev, superblk_t **super)
 {
     buffer_t *recblk = bread(dev, 512, 0);
     record_t *rec = recblk->blk;
@@ -1760,10 +1760,11 @@ superblk_t *__fs_init_fat32(devst_t *dev)
     node->parent = node;
     node->refer = 1;
     node->child = node->next = NULL;
-    return sb;
+    *super = sb;
+    return 0;
 
 fail:
-    return NULL;
+    return -EINVAL;
 }
 
 fs_opts_t __fat32_opts = {

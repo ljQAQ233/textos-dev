@@ -4,7 +4,7 @@ struct fs_registry
 {
     char *name;
     int id;
-    superblk_t *(*init)(devst_t *hd);
+    int (*init)(devst_t *hd, superblk_t **super);
     bool is_pesudo;
 };
 

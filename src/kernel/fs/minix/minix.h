@@ -9,5 +9,5 @@
 #define V1_SUPER_MAGIC_OFFSET 16
 #define V3_SUPER_MAGIC_OFFSET 24
 
-extern superblk_t *__fs_init_minix1(devst_t *, buffer_t *);
-extern superblk_t *__fs_init_minix3(devst_t *, buffer_t *);
+extern int __fs_init_minix1(devst_t *, buffer_t *, superblk_t **super);
+extern int __fs_init_minix3(devst_t *, buffer_t *, superblk_t **super);

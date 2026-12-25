@@ -1,18 +1,44 @@
 #include <stdio.h>
 #include <sys/mount.h>
+#include <unistd.h>
+
+#include "../util.h"
+
+PROG_NAME("mount");
+
+int usage()
+{
+    pusage("mount [-t fstype] device path");
+    return 1;
+}
 
 int main(int argc, char const *argv[])
 {
-    if (argc != 3)
-        return 1;
+    if (argc <= 2) return usage();
 
-    char *src = (char *)argv[1];
-    char *dst = (char *)argv[2];
-    if (mount2(src, dst) < 0)
-    {
-        perror("mount");
-        return 1;
+    char *fstype = NULL;
+    char opt;
+    while ((opt = getopt(argc, (char **)argv, "t:")) != -1) {
+        switch (opt) {
+        case 't':
+            fstype = optarg;
+            break;
+        case 'h':
+        default: /* ? */
+            return usage();
+        }
     }
 
+    if (optind + 2 > argc) {
+        fprintf(stderr, "arguments expected after options\n");
+        return usage();
+    }
+
+    char *src = (char *)argv[optind];
+    char *dst = (char *)argv[optind + 1];
+    if (mount(src, dst, fstype, 0, 0) < 0) {
+        error();
+        return 1;
+    }
     return 0;
 }

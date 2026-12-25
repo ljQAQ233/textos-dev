@@ -1,3 +1,4 @@
+#include "textos/type.h"
 #include <textos/boot.h>
 #include <textos/cmdline.h>
 #include <textos/dev.h>
@@ -9,9 +10,9 @@ __CMDLINE_USED("root");
 
 extern bool __vfs_rootset(node_t *root);
 
-extern superblk_t *__fs_init_tmpfs(devst_t *null);
-extern superblk_t *__fs_init_procfs(devst_t *null);
-extern superblk_t *__fs_init_sockfs(devst_t *null);
+extern int __fs_init_tmpfs(devst_t *null, superblk_t **);
+extern int __fs_init_procfs(devst_t *null, superblk_t **);
+extern int __fs_init_sockfs(devst_t *null, superblk_t **);
 
 static devst_t *lookup_fakepath(const char *fake)
 {
@@ -26,24 +27,34 @@ void initproc_mnt()
     char *initrd = 0;
     superblk_t *syssb;
     if (initrd) {
-        syssb = __fs_init_tmpfs(0);
-        if (!syssb) PANIC("temporary rootfs cannot be initialized\n");
+        int ret = __fs_init_tmpfs(0, &syssb);
+        if (ret < 0) PANIC("temporary rootfs cannot be initialized\n");
     } else {
         char *name = cmdline_get_str_or("root", BOOT_DEV_PATH_ROOT);
         devst_t *blkdev = lookup_fakepath(name);
         if (!blkdev) PANIC("root device (%s) not found\n", name);
-        int ret = fs_mount_extract(blkdev, &syssb);
+        int ret = fs_mount_extract(blkdev, NULL, &syssb);
         if (ret < 0) PANIC("no partition recognized on %s\n", name);
         cmdline_free_str(name);
     }
     __vfs_rootset(syssb->root);
 
-    vfs_mount_to("/tmp", __fs_init_tmpfs(0),
-                 S_IFDIR | S_IRWXG | S_IRWXU | S_IRWXO);
-    vfs_mount_to("/dev", __fs_init_tmpfs(0),
-                 S_IFDIR | S_IRWXG | S_IRWXU | S_IRWXO);
-    vfs_mount_to("/proc", __fs_init_procfs(0),
-                 S_IFDIR | S_IRGRP | S_IXGRP | S_IRUSR | S_IXUSR | S_IROTH |
-                     S_IXOTH);
-    __fs_init_sockfs(0);
+#define mount_to(dev, to, init, mode)            \
+    do {                                         \
+        superblk_t *sb;                          \
+        int err = init(dev, &sb);                \
+        if (err < 0) PANIC("failed mount " #to); \
+        vfs_mount_to(to, sb, mode | S_IFDIR);    \
+    } while (0)
+
+    mount_to(0, "/tmp", __fs_init_tmpfs, S_IRWXG | S_IRWXU | S_IRWXO);
+    mount_to(0, "/dev", __fs_init_tmpfs, S_IRWXG | S_IRWXU | S_IRWXO);
+    mount_to(0, "/proc", __fs_init_procfs,
+             S_IRGRP | S_IXGRP | S_IRUSR | S_IXUSR | S_IROTH | S_IXOTH);
+
+    {
+        superblk_t *sock_sb;
+        __fs_init_sockfs(0, &sock_sb);
+        (void)sock_sb;
+    }
 }
