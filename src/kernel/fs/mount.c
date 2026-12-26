@@ -13,7 +13,7 @@
  * @param super pointer to superblock returned
  * @return zero returned on successful extraction
  */
-int fs_mount_extract(devst_t *blkdev, const char *fsname, superblk_t **super)
+int fs_super_extract(devst_t *blkdev, const char *fsname, superblk_t **super)
 {
     if (!(blkdev || fsname)) return -EINVAL;
     if (blkdev && blkdev->type != DEV_BLK) return -EINVAL;

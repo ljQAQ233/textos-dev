@@ -30,7 +30,7 @@ void ap_init();
 void initproc();
 void initproc2();
 
-void kernel_main ()
+void kernel_main()
 {
     gdt_init();
     idt_init();

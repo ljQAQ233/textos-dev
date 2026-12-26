@@ -4,7 +4,7 @@
 #include <textos/dev.h>
 #include <textos/fs.h>
 #include <textos/fs/internal.h>
-#include <textos/fs/mount.h>
+#include <textos/fs/super.h>
 
 __CMDLINE_USED("root");
 
@@ -33,7 +33,7 @@ void initproc_mnt()
         char *name = cmdline_get_str_or("root", BOOT_DEV_PATH_ROOT);
         devst_t *blkdev = lookup_fakepath(name);
         if (!blkdev) PANIC("root device (%s) not found\n", name);
-        int ret = fs_mount_extract(blkdev, NULL, &syssb);
+        int ret = fs_super_extract(blkdev, NULL, &syssb);
         if (ret < 0) PANIC("no partition recognized on %s\n", name);
         cmdline_free_str(name);
     }

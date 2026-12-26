@@ -691,7 +691,7 @@ __SYSCALL_DEFINE2(int, fchmod, int, fd, mode_t, mode)
     return ret;
 }
 
-#include <textos/fs/mount.h>
+#include <textos/fs/super.h>
 
 __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
                   const char *, filesystemtype, unsigned long, mountflags,
@@ -705,7 +705,7 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     if (task_current()->euid != 0) return -EPERM;
 
     // try to mount pseudo filesystem
-    ret = fs_mount_extract(NULL, filesystemtype, &sb);
+    ret = fs_super_extract(NULL, filesystemtype, &sb);
     if (ret >= 0) return 0;
 
     ret = vfs_open(task_current()->pwd, src, 0, 0, &sn, &ctx);
@@ -722,7 +722,7 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     ret = vfs_open(task_current()->pwd, dst, O_DIRECTORY, 0, &dn, &ctx);
     if (ret < 0) return ret;
 
-    ret = fs_mount_extract(dev, filesystemtype, &sb);
+    ret = fs_super_extract(dev, filesystemtype, &sb);
     if (ret < 0) return ret;
 
     return vfs_mount(dn, sb);
