@@ -20,7 +20,6 @@ fail:
 
 int vfs_readlink(node_t *this, char *linkto, size_t *siz)
 {
-    ASSERTK(siz != NULL);
     return this->opts->readlink(this, linkto, siz);
 }
 

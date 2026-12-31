@@ -1,15 +1,22 @@
 /*
  * /tmp is simple
- * TODO : complete vfs node reference count.
  */
 
-#include <textos/fs.h>
-#include <textos/file.h>
-#include <textos/errno.h>
-#include <textos/mm/vmm.h>
-#include <textos/mm/heap.h>
-#include <textos/klib/rbtree.h>
 #include <textos/assert.h>
+#include <textos/errno.h>
+#include <textos/file.h>
+#include <textos/fs.h>
+#include <textos/fs/internal.h>
+#include <textos/klib/rbtree.h>
+#include <textos/klib/string.h>
+#include <textos/mm/heap.h>
+#include <textos/mm/vmm.h>
+
+/*
+ * the value of pdata:
+ *   - REG - rbtree_t
+ *   - LNK - char *
+ */
 
 typedef struct tmpfs_page
 {
@@ -22,9 +29,6 @@ typedef struct tmpfs_sbi
 {
     ino_t ino_current;
 } tmpfs_sbi_t;
-
-#include <textos/klib/string.h>
-#include <textos/fs/internal.h>
 
 #define tmpfs_foreach(ent) for (node_t *ptr = ent; ptr; ptr = ptr->next)
 
@@ -51,8 +55,6 @@ static node_t *tmpfs_nodenew(superblk_t *sb, const char *name, mode_t mode,
 {
     unsigned ma = sb->dev->major;
     unsigned mi = sb->dev->minor;
-    rbtree_t *rbt = malloc(sizeof(rbtree_t));
-    *rbt = RBTREE_INIT();
 
     node_t *chd = malloc(sizeof(node_t));
     chd->name = strdup(name);
@@ -67,7 +69,7 @@ static node_t *tmpfs_nodenew(superblk_t *sb, const char *name, mode_t mode,
     chd->dev = makedev(ma, mi);
     chd->rdev = rdev;
     chd->mount = NULL;
-    chd->pdata = rbt;
+    chd->pdata = NULL;
     chd->sb = sb;
     chd->opts = &__tmpfs_op;
     chd->parent = chd->child = chd->next = NULL;
@@ -82,17 +84,24 @@ static node_t *tmpfs_nodenew(superblk_t *sb, const char *name, mode_t mode,
 static int tmpfs_open(node_t *parent, const char *name, u64 args, int mode,
                       node_t **result)
 {
-    node_t *node = NULL;
+    node_t *node;
+    void *data;
     if (~args & O_CREAT) {
         *result = NULL;
         return -ENOENT;
     }
 
-    if (args & O_DIRECTORY)
+    if (args & O_DIRECTORY) {
         mode |= S_IFDIR;
-    else
+        data = NULL;
+    } else {
         mode |= S_IFREG;
+        data = malloc(sizeof(rbtree_t));
+        if (!data) return -ENOMEM;
+        *(rbtree_t *)data = RBTREE_INIT();
+    }
     node = tmpfs_nodenew(parent->sb, name, mode, NODEV);
+    node->pdata = data;
 
     vfs_regst(node, parent);
     *result = node;
@@ -106,6 +115,28 @@ int tmpfs_mknod(node_t *parent, const char *name, dev_t rdev, int mode,
     vfs_regst(chd, parent);
     *result = chd;
     return 0;
+}
+
+int tmpfs_symlink(node_t *parent, const char *name, const char *linkto,
+                  node_t **result)
+{
+    node_t *chd = tmpfs_nodenew(parent->sb, name, S_IFLNK | 0777, NODEV);
+    chd->pdata = strdup(linkto);
+    vfs_regst(chd, parent);
+    return 0;
+}
+
+int tmpfs_readlink(node_t *this, char *linkto, size_t *siz)
+{
+    const char *str = this->pdata;
+    assert(!!str);
+    int len = strlen(str);
+    if (linkto && *siz >= len) {
+        memcpy(linkto, str, len);
+        return len;
+    }
+    *siz = len;
+    return -ENAMETOOLONG;
 }
 
 /**
@@ -361,8 +392,8 @@ fs_opts_t __tmpfs_op = {
     NULL,
     NULL,
     tmpfs_mknod,
-    noopt, // TODO
-    noopt,
+    tmpfs_symlink, // TODO
+    tmpfs_readlink,
     tmpfs_chown,
     tmpfs_chmod,
     tmpfs_remove,
