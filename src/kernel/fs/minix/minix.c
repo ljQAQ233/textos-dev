@@ -726,9 +726,10 @@ static int minix_readlink(node_t *this, char *linkto, size_t *siz)
 
 #endif
 
-static int minix_read(node_t *this, void *buf, size_t siz, size_t offset,
-                      struct fs_openctx *openctx)
+static int minix_read(struct fs_openctx *octx, void *buf, size_t siz,
+                      size_t offset)
 {
+    node_t *this = octx->node;
     if (offset >= this->siz) return 0;
 
     superblk_t *sb = this->sb;
@@ -758,9 +759,10 @@ static int minix_read(node_t *this, void *buf, size_t siz, size_t offset,
     return tot;
 }
 
-static int minix_write(node_t *this, void *buf, size_t siz, size_t offset,
-                       struct fs_openctx *openctx)
+static int minix_write(struct fs_openctx *octx, void *buf, size_t siz,
+                       size_t offset)
 {
+    node_t *this = octx->node;
     superblk_t *sb = this->sb;
     minix_inode_t *mi = this->pdata;
 

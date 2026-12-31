@@ -73,7 +73,8 @@ struct task
     int ppid;
     int pgid;
 
-    node_t *pwd;
+    node_t *cwd;
+    struct vfs_mnt_space *cwd_space;
     file_t *files[MAX_FILE];
     devst_t *ctrltty;
 

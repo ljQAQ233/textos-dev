@@ -1,16 +1,19 @@
 #include <textos/errno.h>
 #include <textos/fs.h>
 #include <textos/mm/heap.h>
+#include <textos/task.h>
 
 int vfs_symlink(const char *path, const char *linkto, node_t **result)
 {
     int ret;
-    node_t *dir = NULL;
+    struct fs_openctx octx = {0};
+    octx.sp = task_current()->cwd_space;
+    octx.path = path;
 
-    ret = vfs_walkd(NULL, &path, &dir);
+    ret = vfs_walkd(&octx);
     if (ret < 0) goto fail;
 
-    ret = dir->opts->symlink(dir, path, linkto, result);
+    ret = octx.node->opts->symlink(octx.node, octx.path, linkto, result);
 fail:
     return ret;
 }

@@ -13,13 +13,19 @@ int vfs_mknod(const char *path, dev_t dev, int mode)
     assert(S_ISCHR(mode) || S_ISBLK(mode) || S_ISFIFO(mode) || S_ISSOCK(mode));
     int ret;
     node_t *nod;
-    node_t *dir;
-    struct fs_openctx ctx = {0};
-    ret = vfs_walkd(task_current()->pwd, &path, &dir);
+    struct fs_openctx octx = {0};
+    octx.sp = task_current()->cwd_space;
+    octx.parent = task_current()->cwd;
+    octx.path = path;
+    ret = vfs_walkd(&octx);
     if (ret < 0) return ret;
-    ret = vfs_open(dir, path, 0, 0, &nod, &ctx);
+    node_t *dir = octx.node;
+    const char *name = octx.path;
+
+    octx.parent = dir;
+    ret = vfs_open(&octx);
     if (ret >= 0) return -EEXIST;
-    ret = dir->sb->op->mknod(dir, path, dev, mode, &nod);
+    ret = dir->sb->op->mknod(dir, name, dev, mode, &nod);
     if (ret < 0) return ret;
     nod->opts = &__vfs_dev_op;
     return ret;

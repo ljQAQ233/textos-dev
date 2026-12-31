@@ -2,6 +2,7 @@
 #include <textos/fs.h>
 #include <textos/klib/string.h>
 #include <textos/klib/vsprintf.h>
+#include <textos/task.h>
 
 const struct perm_ov
 {
@@ -73,14 +74,17 @@ static void initnod(devst_t *dev)
 
 void initproc_nod()
 {
-    node_t *dir;
-    struct fs_openctx ctx = {0};
-    vfs_open(NULL, "/dev", O_CREAT | O_DIRECTORY, 0755, &dir,
-             &ctx); // rwxr-xr-x
-    vfs_open(NULL, "/dev/net", O_CREAT | O_DIRECTORY, 0755, &dir,
-             &ctx); // rwxr-xr-x
-    vfs_open(NULL, "/dev/event", O_CREAT | O_DIRECTORY, 0755, &dir,
-             &ctx); // rwxr-xr-x
+    struct fs_openctx octx = {0};
+    octx.sp = task_current()->cwd_space;
+    octx.parent = NULL;
+    octx.file_flgs = O_CREAT | O_DIRECTORY;
+    octx.mode = 0755;
+    octx.path = "/dev";
+    vfs_open(&octx); // rwxr-xr-x
+    octx.path = "/dev/net";
+    vfs_open(&octx); // rwxr-xr-x
+    octx.path = "/dev/event";
+    vfs_open(&octx); // rwxr-xr-x
 
     list_t *root = dev_get_root();
     if (root == NULL) PANIC("dev root not initialized\n");

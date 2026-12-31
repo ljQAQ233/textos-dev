@@ -3,10 +3,10 @@
 #include <textos/fs.h>
 #include <textos/file.h>
 
-static int socket_ioctl(node_t *this, int req, void *argp, struct fs_openctx *openctx)
+static int socket_ioctl(struct fs_openctx *octx, int req, void *argp)
 {
     ifreq_t *ifr = argp;
-    socket_t *socket = this->pdata;
+    socket_t *socket = octx->node->pdata;
 
     //
     // TODO: handle its own req first here
@@ -29,10 +29,10 @@ static int socket_destroy(node_t *this)
 }
 
 // XXX: recvmsg need a pointer to address_len
-static int socket_read(node_t *this, void *buf, size_t siz, size_t offset,
-                       struct fs_openctx *openctx)
+static int socket_read(struct fs_openctx *octx, void *buf, size_t siz,
+                       size_t offset)
 {
-    socket_t *s = this->pdata;
+    socket_t *s = octx->node->pdata;
     msghdr_t msg = {
         .name = NULL,
         .namelen = 0,
@@ -45,8 +45,8 @@ static int socket_read(node_t *this, void *buf, size_t siz, size_t offset,
     return s->op->recvmsg(s, &msg, 0);
 }
 
-static int socket_write(node_t *this, void *buf, size_t siz, size_t offset,
-                        struct fs_openctx *openctx)
+static int socket_write(struct fs_openctx *octx, void *buf, size_t siz,
+                        size_t offset)
 {
     msghdr_t msg = {
         .name = NULL,
@@ -57,7 +57,7 @@ static int socket_write(node_t *this, void *buf, size_t siz, size_t offset,
         },
         .iovlen = 1,
     };
-    socket_t *s = this->pdata;
+    socket_t *s = octx->node->pdata;
     return s->op->sendmsg(s, &msg, 0);
 }
 

@@ -50,10 +50,12 @@ static inline bool exargs(const char *s_buf, const char *e_buf, char *argv[])
 int exec_shebang_load_path_step(char *path, char *interp[], char *arg[])
 {
     int ret;
-    node_t *n;
-    struct fs_openctx ctx = {0};
-    ckerr(vfs_open(task_current()->pwd, path, 0, 0, &n, &ctx));
-    ckerr(exec_shebang_load_node_step(n, interp, arg));
+    struct fs_openctx octx = {0};
+    octx.sp = task_current()->cwd_space;
+    octx.parent = task_current()->cwd;
+    octx.path = path;
+    ckerr(vfs_open(&octx));
+    ckerr(exec_shebang_load_node_step(octx.node, interp, arg));
 err:
     return ret;
 }
@@ -74,9 +76,10 @@ int exec_shebang_load_node_step(node_t *node, char *interp[], char *arg[])
     int bufsz = EXEC_SHEBANG_MAXLEN;
     char *buf = malloc(bufsz);
     const char *e_buf; // points to NUL
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx.node = node;
 
-    ret = vfs_read(node, buf, bufsz, 0, &ctx);
+    ret = vfs_read(&octx, buf, bufsz, 0);
     if (ret < 0) goto fail;
 
     ret = -ENOEXEC;
@@ -115,7 +118,7 @@ int exec_shebang_load_node(node_t *node, node_t **final_node, char **prepend[])
     int argc = 0;
     node_t *n = node;
     char **argv = malloc(2 * EXEC_SHEBANG_MAXDEP * sizeof(char *) + 1);
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
     for (int dep = 0;; dep++) {
         if (dep >= EXEC_SHEBANG_MAXDEP) {
             ret = -ELOOP;
@@ -125,7 +128,13 @@ int exec_shebang_load_node(node_t *node, node_t **final_node, char **prepend[])
         ckerr(exec_shebang_load_node_step(n, &interp, &arg));
         if (arg) argv[argc++] = arg;
         if (interp) argv[argc++] = interp;
-        ckerr(vfs_open(task_current()->pwd, interp, 0, 0, &n, &ctx));
+        octx.sp = task_current()->cwd_space;
+        octx.parent = task_current()->cwd;
+        octx.path = interp;
+        octx.file_flgs = 0;
+        octx.mode = 0;
+        ckerr(vfs_open(&octx));
+        n = octx.node;
     }
 err:
     if (ret == -ENOEXEC) {

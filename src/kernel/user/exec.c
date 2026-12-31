@@ -24,10 +24,15 @@ int exec_info_fini(exeinfo_t *exe)
 
 int exec_file_open(exeinfo_t *exe, const char *path, node_t **n)
 {
-    // TODO: handle ctx
-    struct fs_openctx ctx = {0};
+    int ret;
+    struct fs_openctx octx = {0};
+    octx.sp = task_current()->cwd_space;
+    octx.parent = task_current()->cwd;
+    octx.path = path;
     exe->path = strdup(path);
-    return vfs_open(task_current()->pwd, path, 0, 0, n, &ctx);
+    ret = vfs_open(&octx);
+    if (ret >= 0) *n = octx.node;
+    return ret;
 }
 
 static char **duparg(char *const arr_0[], char *const arr[])

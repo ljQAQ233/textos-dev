@@ -53,7 +53,7 @@ auto/unity.h: $(TEST_SRCS)
 
 $(BUILD)/bin/%: bin/%.c
 	@mkdir -p $(@D)
-	$(call compile-cc,$<,$@)
+	$(call compile-cc,$<,$@,-static)
 
 $(BUILD)/solib/%.so: solib/%.c
 	$(call compile-cc,$<,$@,-shared -fPIC)

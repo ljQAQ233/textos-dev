@@ -42,11 +42,12 @@ static int domap(node_t *n, exeinfo_t *exe, bool allow_ld)
     Elf64_Ehdr _ehdr;
     Elf64_Ehdr *eh = &_ehdr;
     uintptr_t pmapself = 0;
-    struct fs_openctx ctx = {0};
-    ckerr(vfs_read(n, &_ehdr, sizeof(_ehdr), 0, &ctx));
+    struct fs_openctx octx = {0};
+    octx.node = n;
+    ckerr(vfs_read(&octx, &_ehdr, sizeof(_ehdr), 0));
     ckerr(isdyn = dochk(eh));
     void *pmap = malloc(eh->e_phnum * eh->e_phentsize);
-    ckerr(vfs_read(n, pmap, eh->e_phnum * eh->e_phentsize, eh->e_phoff, &ctx));
+    ckerr(vfs_read(&octx, pmap, eh->e_phnum * eh->e_phentsize, eh->e_phoff));
 
     int lp_segs = 0;
     int lp_okay = 0;
@@ -72,7 +73,7 @@ static int domap(node_t *n, exeinfo_t *exe, bool allow_ld)
                 goto err;
             }
             exe->interp = malloc(ph->p_filesz);
-            ckerr(vfs_read(n, exe->interp, ph->p_filesz, ph->p_offset, &ctx));
+            ckerr(vfs_read(&octx, exe->interp, ph->p_filesz, ph->p_offset));
         }
     }
     if (lp_segs == 0)

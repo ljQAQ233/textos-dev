@@ -143,7 +143,8 @@ task_t *task_create(void *main, int flag)
     tsk->ppid = 0;
     tsk->pgid = tsk->pid;
 
-    tsk->pwd = NULL; // root
+    tsk->cwd = NULL; // root
+    tsk->cwd_space = vfs_mnt_space_create();
     for (int i = 0; i < MAX_FILE; i++)
         tsk->files[i] = NULL;
 
@@ -288,7 +289,8 @@ int task_fork()
     fork_tty(prt, chd);
 
     chd->ppid = prt->pid;
-    chd->pwd = prt->pwd;
+    chd->cwd = prt->cwd;
+    chd->cwd_space = prt->cwd_space;
 
     chd->utime = 0;
     chd->stime = 0;

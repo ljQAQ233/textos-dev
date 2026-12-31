@@ -297,10 +297,9 @@ static int procfs_open(node_t *parent, const char *name, u64 args, int mode,
     return 0;
 }
 
-static int procfs_ioctl(node_t *this, int req, void *argp,
-                        struct fs_openctx *openctx)
+static int procfs_ioctl(struct fs_openctx *octx, int req, void *argp)
 {
-    proc_entry_t *ent = this->pdata;
+    proc_entry_t *ent = octx->node->pdata;
     if (ent->op->ioctl) return ent->op->ioctl(ent, req, argp);
     return -EINVAL;
 }
@@ -340,18 +339,18 @@ static int procfs_readlink(node_t *this, char *linkto, size_t *siz)
     return -ENAMETOOLONG;
 }
 
-static int procfs_read(node_t *this, void *buf, size_t siz, size_t offset,
-                       struct fs_openctx *openctx)
+static int procfs_read(struct fs_openctx *octx, void *buf, size_t siz,
+                       size_t offset)
 {
-    proc_entry_t *ent = this->pdata;
+    proc_entry_t *ent = octx->node->pdata;
     if (ent->op->read) return ent->op->read(ent, buf, siz, offset);
     return -EINVAL;
 }
 
-static int procfs_write(node_t *this, void *buf, size_t siz, size_t offset,
-                        struct fs_openctx *openctx)
+static int procfs_write(struct fs_openctx *octx, void *buf, size_t siz,
+                        size_t offset)
 {
-    proc_entry_t *ent = this->pdata;
+    proc_entry_t *ent = octx->node->pdata;
     if (ent->op->write) return ent->op->write(ent, buf, siz, offset);
     return -EINVAL;
 }
@@ -431,10 +430,9 @@ static int procfs_seekdir(node_t *this, dirctx_t *ctx, size_t *pos)
     return ctx->stat == ctx_end ? EOF : 0;
 }
 
-static void *procfs_mmap(node_t *this, vm_region_t *vm,
-                         struct fs_openctx *openctx)
+static void *procfs_mmap(struct fs_openctx *octx, vm_region_t *vm)
 {
-    proc_entry_t *ent = this->pdata;
+    proc_entry_t *ent = octx->node->pdata;
     if (ent->op->mmap) return ent->op->mmap(ent, vm);
     return (void *)((addr_t)-EINVAL);
 }
@@ -553,6 +551,8 @@ int __fs_init_procfs(devst_t *null, superblk_t **super)
     sb->sbi = NULL;
 
     proc_entry_t *root = &__procfs_root;
+    if (root->name != NULL) goto inited;
+
     root->name = "/proc";
     root->ino = proc_ino_alloc();
     root->mode = S_IFDIR | 0555;
@@ -571,6 +571,7 @@ int __fs_init_procfs(devst_t *null, superblk_t **super)
     proc_create("self", IRALL | IXALL | S_IFLNK, NULL, &procfs_self_op);
     // clang-format on
 
+inited:
     node = sb->root = procfs_nodeget(root);
     node->parent = node;
     node->refer = 1;

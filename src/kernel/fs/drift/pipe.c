@@ -37,12 +37,13 @@ static void block_as(lock_t *lock, task_t **as)
     *as = NULL;
 }
 
-static int pipe_read(node_t *this, void *buf, size_t siz, size_t offset,
-                     struct fs_openctx *openctx)
+static int pipe_read(struct fs_openctx *octx, void *buf, size_t siz,
+                     size_t offset)
 {
+    node_t *this = octx->node;
     size_t rem = siz;
     pipe_t *pi = this->pdata_pipe;
-    if (is_wpipe(openctx)) return -EBADF;
+    if (is_wpipe(octx)) return -EBADF;
     if (rem == 0) return 0;
 
     lock_acquire(&pi->lock);
@@ -50,7 +51,7 @@ static int pipe_read(node_t *this, void *buf, size_t siz, size_t offset,
         int read = fifo_read(&pi->fifo, buf, rem);
         if (read == 0) {
             if (pi->wr_alive == 0) break;
-            if (openctx->file_flgs & O_NONBLOCK) break;
+            if (octx->file_flgs & O_NONBLOCK) break;
             block_as(&pi->lock, &pi->rd_waiter);
             continue;
         }
@@ -65,12 +66,13 @@ static int pipe_read(node_t *this, void *buf, size_t siz, size_t offset,
     return siz - rem;
 }
 
-static int pipe_write(node_t *this, void *buf, size_t siz, size_t offset,
-                      struct fs_openctx *openctx)
+static int pipe_write(struct fs_openctx *octx, void *buf, size_t siz,
+                      size_t offset)
 {
+    node_t *this = octx->node;
     size_t reqsiz = siz;
     pipe_t *pi = this->pdata_pipe;
-    if (is_rpipe(openctx)) return -EBADF;
+    if (is_rpipe(octx)) return -EBADF;
     if (reqsiz == 0) return 0;
     if (pi->rd_alive == 0) return 0;
 
@@ -88,7 +90,7 @@ static int pipe_write(node_t *this, void *buf, size_t siz, size_t offset,
         if (pi->rd_waiter) task_unblock(pi->rd_waiter, 0);
         if (!siz) break;
         if (pi->rd_alive == 0) break;
-        if (openctx->file_flgs & O_NONBLOCK) break;
+        if (octx->file_flgs & O_NONBLOCK) break;
     }
     lock_release(&pi->lock);
 
@@ -118,10 +120,10 @@ static int pipe__fini_pctx(node_t *this, u64 file_flgs, void **pctx)
     return 0;
 }
 
-static int pipe_poll_setup(node_t *this, struct fs_poller *poller)
+static int pipe_poll_setup(struct fs_openctx *octx, struct fs_poller *poller)
 {
-    pipe_t *pi = this->pdata_pipe;
-    if (is_rpipe(poller->info_openctx)) {
+    pipe_t *pi = octx->node->pdata_pipe;
+    if (is_rpipe(octx)) {
         if (pi->wr_alive == 0) {
             if (fs_poll_deliver_to(&pi->rd_pollee, POLLHUP, poller, false))
                 return 1;
@@ -131,7 +133,7 @@ static int pipe_poll_setup(node_t *this, struct fs_poller *poller)
                 return 1;
         }
         fs_poll_setup(&pi->rd_pollee, poller);
-    } else if (is_wpipe(poller->info_openctx)) {
+    } else if (is_wpipe(octx)) {
         if (pi->rd_alive == 0) {
             if (fs_poll_deliver_to(&pi->wr_pollee, POLLHUP, poller, false))
                 return 1;
@@ -147,12 +149,13 @@ static int pipe_poll_setup(node_t *this, struct fs_poller *poller)
     return 0;
 }
 
-static int pipe_poll_teardown(node_t *this, struct fs_poller *poller)
+static int pipe_poll_teardown(struct fs_openctx *octx,
+                              struct fs_poller *poller)
 {
-    pipe_t *pi = this->pdata_pipe;
-    if (is_rpipe(poller->info_openctx)) {
+    pipe_t *pi = octx->node->pdata_pipe;
+    if (is_rpipe(octx)) {
         fs_poll_teardown(&pi->rd_pollee, poller);
-    } else if (is_wpipe(poller->info_openctx)) {
+    } else if (is_wpipe(octx)) {
         fs_poll_teardown(&pi->wr_pollee, poller);
     } else {
         return -1;

@@ -37,6 +37,7 @@ int socket_makefd(socket_t *socket)
 
     file->node = sockn;
     file->flgs = O_RDWR;
+    file->openctx.node = sockn;
     file->openctx.file_flgs = O_RDWR;
     file->openctx.pctx = NULL;
     list_init(&file->openctx.l_ctx_all);

@@ -1,18 +1,16 @@
 #include <textos/errno.h>
 #include <textos/fs.h>
 
-int vfs_read(node_t *this, void *buffer, size_t siz, size_t offset,
-             struct fs_openctx *openctx)
+int vfs_read(struct fs_openctx *octx, void *buffer, size_t siz, size_t offset)
 {
-    ASSERTK(openctx != NULL);
-    return this->opts->read(this, buffer, siz, offset, openctx);
+    ASSERTK(octx != NULL);
+    return octx->node->opts->read(octx, buffer, siz, offset);
 }
 
-int vfs_write(node_t *this, void *buffer, size_t siz, size_t offset,
-              struct fs_openctx *openctx)
+int vfs_write(struct fs_openctx *octx, void *buffer, size_t siz, size_t offset)
 {
-    ASSERTK(openctx != NULL);
-    return this->opts->write(this, buffer, siz, offset, openctx);
+    ASSERTK(octx != NULL);
+    return octx->node->opts->write(octx, buffer, siz, offset);
 }
 
 void vfs_node_refer(node_t *this)
@@ -27,14 +25,14 @@ void vfs_node_unref(node_t *this)
         vfs_destroy(this);
 }
 
-int vfs_close(node_t *this, struct fs_openctx *openctx)
+int vfs_close(struct fs_openctx *octx)
 {
-    ASSERTK(openctx != NULL);
+    ASSERTK(octx != NULL);
+    node_t *this = octx->node;
     int ret = 0;
     if (this->opts->_fini_pctx)
-        ret = this->opts->_fini_pctx(this, openctx->file_flgs,
-                                     &openctx->pctx);
-    list_remove(&openctx->l_ctx_all);
+        ret = this->opts->_fini_pctx(this, octx->file_flgs, &octx->pctx);
+    list_remove(&octx->l_ctx_all);
     return ret;
 }
 
@@ -43,14 +41,15 @@ int vfs_destroy(node_t *this)
     return this->opts->destroy(this);
 }
 
-int vfs_truncate(node_t *this, size_t offset)
+int vfs_truncate(struct fs_openctx *octx, size_t offset)
 {
-    return this->opts->truncate(this, offset);
+    return octx->node->opts->truncate(octx->node, offset);
 }
 
-int vfs_remove(node_t *this)
+int vfs_remove(struct fs_openctx *octx)
 {
-    if (vfs_permission(vfs_getprt(this), MAY_WRITE | MAY_EXEC) < 0) //
+    node_t *this = octx->node;
+    if (vfs_permission(vfs_getprt(octx->sp, this), MAY_WRITE | MAY_EXEC) < 0)
         return -EPERM;
     this->attr |= FSA_DEAD;
     int ret = this->opts->remove(this);

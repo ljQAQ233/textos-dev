@@ -14,20 +14,21 @@ static inline devst_t *dev_extract(node_t *node)
     return dev_lookup_nr(ma, mi);
 }
 
-static int dev_ioctl(node_t *this, int req, void *argp, struct fs_openctx *openctx)
+static int dev_ioctl(struct fs_openctx *octx, int req, void *argp)
 {
-    devst_t *dev = dev_extract(this);
+    devst_t *dev = dev_extract(octx->node);
     if (!dev) return -EINVAL;
-    return dev->op->ioctl(dev, req, argp, openctx);
+    return dev->op->ioctl(dev, req, argp, octx);
 }
 
-static int dev_read(node_t *this, void *buf, size_t siz, size_t offset,
-                    struct fs_openctx *openctx)
+static int dev_read(struct fs_openctx *octx, void *buf, size_t siz,
+                    size_t offset)
 {
+    node_t *this = octx->node;
     devst_t *dev = dev_extract(this);
     if (!dev) return -EINVAL;
     if (dev->type == DEV_CHAR) // chardev
-        return dev->op->read(dev, buf, siz, openctx);
+        return dev->op->read(dev, buf, siz, octx);
 
     int blksiz;
     dev->op->ioctl(dev, BLKSSZGET, &blksiz);
@@ -52,13 +53,14 @@ static int dev_read(node_t *this, void *buf, size_t siz, size_t offset,
     return siz;
 }
 
-static int dev_write(node_t *this, void *buf, size_t siz, size_t offset,
-                     struct fs_openctx *openctx)
+static int dev_write(struct fs_openctx *octx, void *buf, size_t siz,
+                     size_t offset)
 {
+    node_t *this = octx->node;
     devst_t *dev = dev_extract(this);
     if (!dev) return -EINVAL;
     if (dev->type == DEV_CHAR) // chardev
-        return dev->op->write(dev, buf, siz, openctx);
+        return dev->op->write(dev, buf, siz, octx);
 
     int blksiz;
     dev->op->ioctl(dev, BLKSSZGET, &blksiz);
@@ -101,23 +103,24 @@ static int dev_fini_pctx(node_t *this, u64 file_flgs, void **pctx)
     return dev->op->_fini_pctx(dev, pctx);
 }
 
-static void *dev_mmap(node_t *this, vm_region_t *vm, struct fs_openctx *openctx)
+static void *dev_mmap(struct fs_openctx *octx, vm_region_t *vm)
 {
-    devst_t *dev = dev_extract(this);
+    devst_t *dev = dev_extract(octx->node);
     if (!dev) return MRET(-EINVAL);
     return dev->op->mmap(dev, vm);
 }
 
-static int dev_poll_setup(node_t *this, struct fs_poller *poller)
+static int dev_poll_setup(struct fs_openctx *octx, struct fs_poller *poller)
 {
-    devst_t *dev = dev_extract(this);
+    devst_t *dev = dev_extract(octx->node);
     if (!dev) return -EINVAL;
     return dev->op->poll_setup(dev, poller);
 }
 
-static int dev_poll_teardown(node_t *this, struct fs_poller *poller)
+static int dev_poll_teardown(struct fs_openctx *octx,
+                             struct fs_poller *poller)
 {
-    devst_t *dev = dev_extract(this);
+    devst_t *dev = dev_extract(octx->node);
     if (!dev) return -EINVAL;
     return dev->op->poll_teardown(dev, poller);
 }

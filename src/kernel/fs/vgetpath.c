@@ -2,18 +2,7 @@
 #include <textos/fs.h>
 #include <textos/klib/string.h>
 
-/*
- * get mount point's node if n is a mount point
- */
-static node_t *getprt_mp(node_t *n)
-{
-    ASSERTK(!vfs_isaroot(n));
-    n = n->parent;
-    if (vfs_isaroot(n)) n = n->parent;
-    return n;
-}
-
-int vfs_getpath(node_t *n, char *buf, size_t *size)
+int vfs_getpath(struct vfs_mnt_space *sp, node_t *n, char *buf, size_t *size)
 {
     if (n == NULL) {
         if (*size < 2) {
@@ -25,12 +14,12 @@ int vfs_getpath(node_t *n, char *buf, size_t *size)
         *size = 2;
         return 0;
     }
-    if (vfs_isaroot(n)) n = n->parent;
+    if (vfs_isaroot(sp, n)) n = n->parent;
 
     node_t *p;
     int len = 0;
     int toklen;
-    for (p = n; p != p->parent; p = getprt_mp(p))
+    for (p = n; p != p->parent; p = vfs_getprt(sp, p))
         len += strlen(p->name) + 1;
 
     if (*size < len + 1) {
@@ -41,7 +30,7 @@ int vfs_getpath(node_t *n, char *buf, size_t *size)
     char *end = buf + len;
     *end = 0;
 
-    for (p = n; p != p->parent; p = getprt_mp(p)) {
+    for (p = n; p != p->parent; p = vfs_getprt(sp, p)) {
         toklen = strlen(p->name);
         end -= toklen;
         memcpy(end, p->name, toklen);
@@ -51,4 +40,3 @@ int vfs_getpath(node_t *n, char *buf, size_t *size)
     *size = len + 1;
     return 0;
 }
-

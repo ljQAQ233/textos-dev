@@ -48,6 +48,18 @@ int file_put(int fd)
     if (fd_verify(fd) < 0) return -EBADF; \
     file = task_current()->files[fd]
 
+static inline void octx_init_cwd(struct fs_openctx *octx, const char *path,
+                                 u64 flgs, int mode)
+{
+    *octx = (struct fs_openctx){
+        .sp = task_current()->cwd_space,
+        .parent = task_current()->cwd,
+        .path = path,
+        .file_flgs = flgs,
+        .mode = mode,
+    };
+}
+
 __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
 {
     node_t *node = NULL;
@@ -60,15 +72,17 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
     if (file_get(&fd, &file, 0) < 0)
         return -EMFILE;
 
-    if ((ret = vfs_open(task_current()->pwd, path, flgs, mode, &node,
-                        &file->openctx)) < 0)
+    struct fs_openctx *octx = &file->openctx;
+    octx_init_cwd(octx, path, flgs, mode);
+    if ((ret = vfs_open(octx)) < 0)
         goto fail;
+    node = octx->node;
     vfs_node_refer(node);
 
     if (flgs & (O_WRONLY | O_RDWR))
     {
         if (flgs & O_TRUNC)
-            vfs_truncate(node, 0);
+            vfs_truncate(octx, 0);
     }
     else if (flgs & O_APPEND)
     {
@@ -92,7 +106,7 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
 
 fail:
     if (node) {
-        vfs_close(node, &file->openctx);
+        vfs_close(octx);
         vfs_node_unref(node);
     }
     file_put(fd);
@@ -167,8 +181,7 @@ __SYSCALL_DEFINE3(ssize_t, read, int, fd, void *, buf, size_t, cnt)
     if (accm == O_WRONLY)
         return -EBADF;
 
-    int ret = file->node->opts->read(file->node, buf, cnt, file->offset,
-                                     &file->openctx);
+    int ret = vfs_read(&file->openctx, buf, cnt, file->offset);
     if (ret < 0)
         return ret;
     
@@ -200,9 +213,8 @@ __SYSCALL_DEFINE3(ssize_t, readv, int, fd, const iovec_t *, iov, int, iovcnt)
             ret = -EINVAL;
             goto rollback;
         }
-        ret =
-            file->node->opts->read(file->node, iov[i].iov_base, iov[i].iov_len,
-                                   file->offset, &file->openctx);
+        ret = vfs_read(&file->openctx, iov[i].iov_base, iov[i].iov_len,
+                       file->offset);
         if (ret < 0) goto rollback;
         if (ret == 0) break;
         sum += ret;
@@ -232,8 +244,7 @@ __SYSCALL_DEFINE3(ssize_t, write, int, fd, void *, buf, size_t, cnt)
     else
         off = file->offset;
 
-    int ret = file->node->opts->write(file->node, buf, cnt, off,
-                                      &file->openctx);
+    int ret = vfs_write(&file->openctx, buf, cnt, off);
     if (ret < 0)
         return ret;
     
@@ -270,9 +281,7 @@ __SYSCALL_DEFINE3(ssize_t, writev, int, fd, const iovec_t *, iov, int, iovcnt)
             ret = -EINVAL;
             goto rollback;
         }
-        ret =
-            file->node->opts->write(file->node, iov[i].iov_base, iov[i].iov_len,
-                                    off, &file->openctx);
+        ret = vfs_write(&file->openctx, iov[i].iov_base, iov[i].iov_len, off);
         if (ret < 0) {
             if (ret != -ENOSPC) goto rollback;
             ret = 0;
@@ -287,7 +296,7 @@ __SYSCALL_DEFINE3(ssize_t, writev, int, fd, const iovec_t *, iov, int, iovcnt)
 
 rollback:
     file->offset = oldoff;
-    file->node->opts->truncate(file->node, oldoff);
+    vfs_truncate(&file->openctx, oldoff);
     return ret;
 }
 
@@ -375,7 +384,7 @@ bool dir_emit_dot(dirctx_t *ctx)
 
 bool dir_emit_dotdot(dirctx_t *ctx)
 {
-    node_t *prt = vfs_getprt(ctx->node);
+    node_t *prt = vfs_getprt(ctx->space, ctx->node);
     return dir_emit(ctx, "..", 2, prt->ino, dir_get_type(prt->mode));
 }
 
@@ -412,7 +421,7 @@ __SYSCALL_DEFINE3(off_t, lseek, int, fd, off_t, off, int, whence)
 int __file_dec_ref(file_t *file)
 {
     if (--file->refer > 0) return 0;
-    int ret = vfs_close(file->node, &file->openctx);
+    int ret = vfs_close(&file->openctx);
     vfs_node_unref(file->node);
     free(file);
     return ret;
@@ -433,13 +442,11 @@ __SYSCALL_DEFINE1(int, close, int, fd)
 __SYSCALL_DEFINE1(int, unlink, const char *, path)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
-    if ((ret = vfs_open(task_current()->pwd, path, FS_GAIN, 0, &node, &ctx)) < 0)
-        return ret;
-    if (S_ISDIR(node->mode)) return -EISDIR;
-    ret = vfs_remove(node);
-    return ret;
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, FS_GAIN, 0);
+    if ((ret = vfs_open(&octx)) < 0) return ret;
+    if (S_ISDIR(octx.node->mode)) return -EISDIR;
+    return vfs_remove(&octx);
 }
 
 static void fillsb(node_t *node, struct stat *sb)
@@ -466,26 +473,24 @@ static void fillsb(node_t *node, struct stat *sb)
 __SYSCALL_DEFINE2(int, stat, const char *, path, struct stat *, sb)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, FS_GAIN | FS_NOPCTX, 0);
 
-    ret = vfs_open(task_current()->pwd, path, FS_GAIN | FS_NOPCTX, 0, &node,
-                   &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
-    fillsb(node, sb);
+    fillsb(octx.node, sb);
     return 0;
 }
 
 __SYSCALL_DEFINE2(int, lstat, const char *, path, struct stat *, sb)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, FS_GAIN | FS_NOPCTX | FS_GAINLNK, 0);
 
-    ret = vfs_open(task_current()->pwd, path, FS_GAIN | FS_NOPCTX | FS_GAINLNK,
-                   0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
-    fillsb(node, sb);
+    fillsb(octx.node, sb);
     return 0;
 }
 
@@ -500,10 +505,10 @@ __SYSCALL_DEFINE2(int, fstat, int, fd, struct stat *, sb)
 __SYSCALL_DEFINE2(int, access, const char *, path, int, amode)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, FS_GAIN, 0);
 
-    ret = vfs_open(task_current()->pwd, path, FS_GAIN, 0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
     if (amode == F_OK) return 0;
 
@@ -511,7 +516,7 @@ __SYSCALL_DEFINE2(int, access, const char *, path, int, amode)
     if (amode & X_OK) want |= MAY_EXEC;
     if (amode & W_OK) want |= MAY_WRITE;
     if (amode & R_OK) want |= MAY_READ;
-    return vfs_permission(node, want);
+    return vfs_permission(octx.node, want);
 }
 
 __SYSCALL_DEFINE3(int, ioctl, int, fd, int, req, void *, argp)
@@ -576,6 +581,7 @@ __SYSCALL_DEFINE1(int, pipe, int *, fds)
     f0->node = n;
     f0->refer = 1;
     f0->flgs = O_RDONLY;
+    f0->openctx.node = n;
     f0->openctx.file_flgs = O_RDONLY;
     f0->openctx.pctx = NULL;
     list_init(&f0->openctx.l_ctx_all);
@@ -584,6 +590,7 @@ __SYSCALL_DEFINE1(int, pipe, int *, fds)
     f1->node = n;
     f1->refer = 1;
     f1->flgs = O_WRONLY;
+    f1->openctx.node = n;
     f1->openctx.file_flgs = O_WRONLY;
     f1->openctx.pctx = NULL;
     list_init(&f1->openctx.l_ctx_all);
@@ -630,26 +637,26 @@ __SYSCALL_DEFINE2(int, symlink, const char *, linkto, const char *, path)
 __SYSCALL_DEFINE3(ssize_t, readlink, char *, path, char *, buf, size_t, bufsize)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, FS_GAINLNK, 0);
 
-    ret = vfs_open(task_current()->pwd, path, FS_GAINLNK, 0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
 
-    ret = node->opts->readlink(node, buf, &bufsize);
+    ret = octx.node->opts->readlink(octx.node, buf, &bufsize);
     return ret;
 }
 
 __SYSCALL_DEFINE3(int, chown, char *, path, uid_t, owner, gid_t, group)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, 0, 0);
 
-    ret = vfs_open(task_current()->pwd, path, 0, 0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
 
-    ret = vfs_chown(node, owner, group);
+    ret = vfs_chown(octx.node, owner, group);
     return ret;
 }
 
@@ -666,15 +673,15 @@ __SYSCALL_DEFINE3(int, fchown, int, fd, uid_t, owner, gid_t, group)
 __SYSCALL_DEFINE2(int, chmod, char *, path, mode_t, mode)
 {
     int ret;
-    node_t *node;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, 0, 0);
 
-    ret = vfs_open(task_current()->pwd, path, 0, 0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0)
         return ret;
     
     mode &= 07777;
-    ret = vfs_chmod(node, mode);
+    ret = vfs_chmod(octx.node, mode);
     if (ret < 0)
         return ret;
     return ret;
@@ -700,7 +707,7 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     int ret;
     node_t *sn, *dn;
     struct superblk *sb;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
 
     if (task_current()->euid != 0) return -EPERM;
 
@@ -708,8 +715,10 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     ret = fs_super_extract(NULL, filesystemtype, &sb);
     if (ret >= 0) return 0;
 
-    ret = vfs_open(task_current()->pwd, src, 0, 0, &sn, &ctx);
+    octx_init_cwd(&octx, src, 0, 0);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
+    sn = octx.node;
 
     if (!S_ISBLK(sn->mode)) return -ENOBLK;
     uint ma = major(sn->rdev);
@@ -719,13 +728,15 @@ __SYSCALL_DEFINE5(int, mount, const char *, src, const char *, dst,
     if (dev->type != DEV_BLK) return -ENOBLK;
     if (dev->subtype != DEV_PART) return -EINVAL;
 
-    ret = vfs_open(task_current()->pwd, dst, O_DIRECTORY, 0, &dn, &ctx);
+    octx_init_cwd(&octx, dst, O_DIRECTORY, 0);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
+    dn = octx.node;
 
     ret = fs_super_extract(dev, filesystemtype, &sb);
     if (ret < 0) return ret;
 
-    return vfs_mount(dn, sb);
+    return vfs_mount(task_current()->cwd_space, dn, sb);
 }
 
 __SYSCALL_DEFINE2(int, mount2, const char *, src, const char *, dst)
@@ -736,54 +747,62 @@ __SYSCALL_DEFINE2(int, mount2, const char *, src, const char *, dst)
 __SYSCALL_DEFINE2(int, umount2, char *, target, int, flags)
 {
     int ret;
-    node_t *dn;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, target, FS_GAIN | FS_GAINMNT, 0);
 
-    ret = vfs_open(task_current()->pwd, target, FS_GAIN | FS_GAINMNT, 0, &dn, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
 
-    ret = vfs_umount(dn);
-    return ret;
+    return vfs_umount(task_current()->cwd_space, octx.node);
 }
 
 __SYSCALL_DEFINE1(int, chdir, char *, path)
 {
     int ret;
-    node_t *node;
     task_t *task = task_current();
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, O_DIRECTORY, 0);
 
-    ret = vfs_open(task->pwd, path, O_DIRECTORY, 0, &node, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
 
-    task->pwd = node;
+    task->cwd = octx.node;
     return ret;
 }
 
 __SYSCALL_DEFINE2(int, mkdir, char *, path, int, mode)
 {
     int ret;
-    node_t *node;
-    task_t *task = task_current();
     mode &= 0777;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
 
-    ret = vfs_open(task->pwd, path, O_DIRECTORY, 0, &node, &ctx);
+    octx_init_cwd(&octx, path, O_DIRECTORY, 0);
+    ret = vfs_open(&octx);
     if (ret >= 0) return -EEXIST;
 
-    ret = vfs_open(task->pwd, path, O_DIRECTORY | O_CREAT, mode, &node, &ctx);
+    octx_init_cwd(&octx, path, O_DIRECTORY | O_CREAT, mode);
+    ret = vfs_open(&octx);
     return ret;
 }
 
 __SYSCALL_DEFINE1(int, rmdir, char *, path)
 {
-    return -EPERM;
+    int ret;
+    struct fs_openctx octx = {0};
+    octx_init_cwd(&octx, path, O_DIRECTORY, 0);
+
+    ret = vfs_open(&octx);
+    if (ret < 0) return ret;
+    if (!S_ISDIR(octx.node->mode)) return -ENOTDIR;
+
+    return vfs_remove(&octx);
 }
 
 __SYSCALL_DEFINE2(char *, getcwd, char *, buf, size_t, size)
 {
     size_t sz = size;
-    int ret = vfs_getpath(task_current()->pwd, buf, &sz);
+    task_t *task = task_current();
+    int ret = vfs_getpath(task->cwd_space, task->cwd, buf, &sz);
     if (ret < 0) return (char *)(intptr_t)ret;
     return buf;
 }
@@ -827,7 +846,7 @@ __SYSCALL_DEFINE4(int, poll64, struct pollfd *, fds, nfds_t, nfds, int,
         }
         file = task_current()->files[pfd->fd];
         fs_poller_init(poller, pfd->events, &file->openctx);
-        ret = vfs_poll_setup(file->node, poller);
+        ret = vfs_poll_setup(&file->openctx, poller);
         if (ret < 0) goto err;
         already_prepared |= ret;
         pollers_been_setup[built] = true;
@@ -847,7 +866,7 @@ err:
             if (poller->revents) polled += 1;
         }
         if (pollers_been_setup[i]) {
-            vfs_poll_teardown(file->node, poller);
+            vfs_poll_teardown(&file->openctx, poller);
         }
     }
     if (pollers) free(pollers);

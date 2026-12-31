@@ -47,11 +47,13 @@ void vfs_unreg(node_t *n)
     n->parent = NULL;
 }
 
-node_t *vfs_getprt(node_t *n)
+node_t *vfs_getprt(struct vfs_mnt_space *sp, node_t *n)
 {
-    n = n->parent;
-    if (vfs_ismount(n)) n = n->parent;
-    return n;
+    if (vfs_isaroot(sp, n)) {
+        assert(sp->root == n);
+        return sp->mount_point;
+    }
+    return n->parent;
 }
 
 /*

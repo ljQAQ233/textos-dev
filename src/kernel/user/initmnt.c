@@ -39,12 +39,12 @@ void initproc_mnt()
     }
     __vfs_rootset(syssb->root);
 
-#define mount_to(dev, to, init, mode)            \
-    do {                                         \
-        superblk_t *sb;                          \
-        int err = init(dev, &sb);                \
-        if (err < 0) PANIC("failed mount " #to); \
-        vfs_mount_to(to, sb, mode | S_IFDIR);    \
+#define mount_to(dev, to, init, mode)                                    \
+    do {                                                                 \
+        superblk_t *sb;                                                  \
+        int err = init(dev, &sb);                                        \
+        if (err < 0) PANIC("failed mount " #to);                         \
+        vfs_mount_to(task_current()->cwd_space, to, sb, mode | S_IFDIR); \
     } while (0)
 
     mount_to(0, "/tmp", __fs_init_tmpfs, S_IRWXG | S_IRWXU | S_IRWXO);

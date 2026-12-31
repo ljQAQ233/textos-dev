@@ -1595,15 +1595,16 @@ static int fat32_remove(node_t *this)
     return 0;
 }
 
-static int fat32_read(node_t *this, void *buf, size_t siz, size_t offset,
-                      struct fs_openctx *openctx)
+static int fat32_read(struct fs_openctx *octx, void *buf, size_t siz,
+                      size_t offset)
 {
-    return byte_rd(this, buf, siz, offset);
+    return byte_rd(octx->node, buf, siz, offset);
 }
 
-static int fat32_write(node_t *this, void *buf, size_t siz, size_t offset,
-                       struct fs_openctx *openctx)
+static int fat32_write(struct fs_openctx *octx, void *buf, size_t siz,
+                       size_t offset)
 {
+    node_t *this = octx->node;
     bool chg = false;
     bool zero = !this->siz;
     if (siz + offset >= this->siz) {

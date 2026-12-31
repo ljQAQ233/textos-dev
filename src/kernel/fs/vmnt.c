@@ -25,7 +25,15 @@ typedef struct
     stack_t chd;
 } mount_t;
 
-int vfs_mount(node_t *dir, superblk_t *sb)
+struct vfs_mnt_space *vfs_mnt_space_create()
+{
+    struct vfs_mnt_space *sp = malloc(sizeof(struct vfs_mnt_space));
+    sp->mount_point = 0;
+    sp->head = 0;
+    return sp;
+}
+
+int vfs_mount(struct vfs_mnt_space *sp, node_t *dir, superblk_t *sb)
 {
     if (!dir->mount) {
         dir->mount = malloc(sizeof(mount_t));
@@ -40,19 +48,22 @@ int vfs_mount(node_t *dir, superblk_t *sb)
     return 0;
 }
 
-int vfs_mount_to(char *path, superblk_t *sb, int mode)
+int vfs_mount_to(struct vfs_mnt_space *sp, char *path, superblk_t *sb, int mode)
 {
     int ret = 0;
-    node_t *dir;
-    struct fs_openctx ctx = {0};
+    struct fs_openctx octx = {0};
+    octx.sp = sp;
+    octx.path = path;
+    octx.file_flgs = O_DIRECTORY | O_CREAT;
+    octx.mode = mode;
 
-    ret = vfs_open(NULL, path, O_DIRECTORY | O_CREAT, mode, &dir, &ctx);
+    ret = vfs_open(&octx);
     if (ret < 0) return ret;
 
-    return vfs_mount(dir, sb);
+    return vfs_mount(sp, octx.node, sb);
 }
 
-int vfs_umount(node_t *dir)
+int vfs_umount(struct vfs_mnt_space *sp, node_t *dir)
 {
     mount_t *mnt = dir->mount;
     node_t *root = dir->child;
@@ -65,12 +76,23 @@ int vfs_umount(node_t *dir)
     return 0;
 }
 
-bool vfs_ismount(node_t *n)
+bool vfs_ismount(struct vfs_mnt_space *sp, node_t *n)
 {
-    return n->attr & FSA_MNT;
+    /*
+     * if we allow a filesystem to be mounted for many times, merely depending
+     * on this tag is not sufficient, take an example. we have a fat32 fs 'A':
+     * A -> /mnt/a, /mnt/b
+     * proc -> /mnt/a/proc
+     * what if we access /mnt/b/proc?
+     */
+    if (!(n->attr & FSA_MNT)) return false;
+    for (struct vfs_mnt_entry *e = sp->head; e; e = e->next) {
+        if (e->dir == n) return true;
+    }
+    return false;
 }
 
-bool vfs_isaroot(node_t *n)
+bool vfs_isaroot(struct vfs_mnt_space *sp, node_t *n)
 {
-    return n->parent == n || vfs_ismount(n->parent);
+    return n->parent == n;
 }

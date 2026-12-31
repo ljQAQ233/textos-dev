@@ -39,7 +39,8 @@ static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz,
 {
     int n = 0;
     int pid = pid_get(this);
-    vm_space_t *sp = task_get(pid)->vsp;
+    task_t *tsk = task_get(pid);
+    vm_space_t *sp = tsk->vsp;
     vm_area_t *a;
     list_t *ptr;
     LIST_FOREACH(ptr, &sp->list)
@@ -56,9 +57,9 @@ static int pid_maps_read(struct proc_entry *this, void *buf, size_t siz,
         switch (a->label) {
         case MAPL_FILE: {
             size_t size = 0;
-            vfs_getpath(a->obj.node, NULL, &size);
+            vfs_getpath(tsk->cwd_space, a->obj.node, NULL, &size);
             label = malloc(size);
-            vfs_getpath(a->obj.node, label, &size);
+            vfs_getpath(tsk->cwd_space, a->obj.node, label, &size);
         } break;
         case MAPL_STACK:
             label = "[stack]";

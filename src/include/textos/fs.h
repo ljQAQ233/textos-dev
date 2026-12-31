@@ -5,6 +5,9 @@ struct task;
 struct fs_poller;
 struct fs_pollee;
 
+struct vfs_mnt_entry;
+struct vfs_mnt_space;
+
 enum
 {
     FS_FAT32,
@@ -24,7 +27,12 @@ enum
 
 struct fs_openctx
 {
-    int file_flgs;
+    struct vfs_mnt_space *sp; // mount space
+    node_t *parent;           // start node for walk/open, NULL means root
+    node_t *node;             // result node / target of file operations
+    const char *path;
+    u64 file_flgs;
+    int mode;
     void *pctx;
     list_t l_ctx_all; // link to node_t
     list_t r_pollers; // root of fs_poller
@@ -89,14 +97,12 @@ struct fs_opts
     int (*truncate)(node_t *this, size_t offset);
 
     /* file operations */
-    int (*read)(node_t *this, void *buf, size_t siz, size_t offset,
-                struct fs_openctx *openctx);
-    int (*write)(node_t *this, void *buf, size_t siz, size_t offset,
-                 struct fs_openctx *openctx);
-    void *(*mmap)(node_t *this, vm_region_t *vm, struct fs_openctx *openctx);
-    int (*ioctl)(node_t *this, int req, void *argp, struct fs_openctx *openctx);
-    int (*poll_setup)(node_t *this, struct fs_poller *poller);
-    int (*poll_teardown)(node_t *this, struct fs_poller *poller);
+    int (*read)(struct fs_openctx *octx, void *buf, size_t siz, size_t offset);
+    int (*write)(struct fs_openctx *octx, void *buf, size_t siz, size_t offset);
+    void *(*mmap)(struct fs_openctx *octx, vm_region_t *vm);
+    int (*ioctl)(struct fs_openctx *octx, int req, void *argp);
+    int (*poll_setup)(struct fs_openctx *octx, struct fs_poller *poller);
+    int (*poll_teardown)(struct fs_openctx *octx, struct fs_poller *poller);
 };
 
 struct node
@@ -138,6 +144,7 @@ struct node
 struct superblk
 {
     int fstype;
+    int refcnt;
     blksize_t blksz;
     devst_t *dev;
     node_t *root;
@@ -162,6 +169,7 @@ enum
 struct dirctx
 {
     superblk_t *sb;
+    struct vfs_mnt_space *space;
     node_t *node;
     int stat;
     size_t pos;
@@ -185,7 +193,7 @@ struct dirctx
 void vfs_initops(fs_opts_t *opts);
 void vfs_regst(node_t *n, node_t *p);
 void vfs_unreg(node_t *n);
-node_t *vfs_getprt(node_t *n);
+node_t *vfs_getprt(struct vfs_mnt_space *sp, node_t *n);
 node_t *vfs_exist(node_t *dir, const char *path);
 int vfs_release(node_t *this);
 void vfs_listnode(node_t *start);
@@ -200,27 +208,24 @@ void vfs_listnode(node_t *start);
  *             on output, size is the minimum size needed to store the path
  * @return int size (including '\0') written to buf or an errno
  */
-int vfs_getpath(node_t *n, char *buf, size_t *size);
+int vfs_getpath(struct vfs_mnt_space *sp, node_t *n, char *buf, size_t *size);
 
 // vperm.c
 int vfs_permission(node_t *n, int want);
 
 // vopenwalk.c
-int vfs_walkd(node_t *start, const char **path, node_t **node);
-int vfs_open(node_t *parent, const char *path, u64 args, int mode,
-             node_t **result, struct fs_openctx *openctx);
+int vfs_walkd(struct fs_openctx *octx);
+int vfs_open(struct fs_openctx *octx);
 
 // vopts.c
-int vfs_read(node_t *this, void *buf, size_t siz, size_t offset,
-             struct fs_openctx *openctx);
-int vfs_write(node_t *this, void *buf, size_t siz, size_t offset,
-              struct fs_openctx *openctx);
+int vfs_read(struct fs_openctx *octx, void *buf, size_t siz, size_t offset);
+int vfs_write(struct fs_openctx *octx, void *buf, size_t siz, size_t offset);
 int vfs_destroy(node_t *this);
 void vfs_node_refer(node_t *this);
 void vfs_node_unref(node_t *this);
-int vfs_close(node_t *this, struct fs_openctx *openctx);
-int vfs_truncate(node_t *this, size_t offset);
-int vfs_remove(node_t *this);
+int vfs_close(struct fs_openctx *octx);
+int vfs_truncate(struct fs_openctx *octx, size_t offset);
+int vfs_remove(struct fs_openctx *octx);
 
 /*
  * Dynamic file systems might need refresh vfs node before reading meta data.
@@ -247,7 +252,7 @@ int vfs_chown(node_t *file, uid_t owner, gid_t group);
 int vfs_mknod(const char *path, dev_t dev, int mode);
 
 // vopts_mmap.c
-void *vfs_generic_mmap(node_t *n, vm_region_t *v, struct fs_openctx *openctx);
+void *vfs_generic_mmap(struct fs_openctx *octx, vm_region_t *v);
 
 // vopts_poll.c
 /**
@@ -257,26 +262,43 @@ void *vfs_generic_mmap(node_t *n, vm_region_t *v, struct fs_openctx *openctx);
  * @param poller poller meta-data with info_* set up by the caller
  * @return get zero on success, positive values means data is already available
  */
-int vfs_poll_setup(node_t *this, struct fs_poller *poller);
-int vfs_poll_teardown(node_t *this, struct fs_poller *poller);
+int vfs_poll_setup(struct fs_openctx *octx, struct fs_poller *poller);
+int vfs_poll_teardown(struct fs_openctx *octx, struct fs_poller *poller);
 
-int vfs_generic_poll_setup(node_t *this, struct fs_poller *poller);
-int vfs_generic_poll_teardown(node_t *this, struct fs_poller *poller);
+int vfs_generic_poll_setup(struct fs_openctx *octx,
+                           struct fs_poller *poller);
+int vfs_generic_poll_teardown(struct fs_openctx *octx,
+                              struct fs_poller *poller);
 
 // mnt.c
-int vfs_mount(node_t *dir, superblk_t *root);
-int vfs_mount_to(char *path, superblk_t *sb, int mode);
-int vfs_umount(node_t *dir);
+struct vfs_mnt_entry
+{
+    node_t *dir;
+    struct vfs_mnt_entry *next;
+};
+
+struct vfs_mnt_space
+{
+    node_t *root;
+    node_t *mount_point;
+    struct vfs_mnt_entry *head;
+};
+
+struct vfs_mnt_space *vfs_mnt_space_create();
+int vfs_mount(struct vfs_mnt_space *sp, node_t *dir, superblk_t *sb);
+int vfs_mount_to(struct vfs_mnt_space *sp, char *path, superblk_t *sb,
+                 int mode);
+int vfs_umount(struct vfs_mnt_space *sp, node_t *dir);
 
 /**
  * @brief is n a mount point whose `child` is a fs root?
  */
-bool vfs_ismount(node_t *n);
+bool vfs_ismount(struct vfs_mnt_space *sp, node_t *n);
 
 /**
  * @brief is n a mounted root of a fs? (excluding vfs' root)
  */
-bool vfs_isaroot(node_t *n);
+bool vfs_isaroot(struct vfs_mnt_space *sp, node_t *n);
 
 int vfs_drift_cb_dev_open(node_t *this, u64 args);
 int vfs_drift_cb_pipe_open(node_t *this, u64 args);

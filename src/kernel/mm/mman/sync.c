@@ -30,8 +30,9 @@ static void scan_cb(addr_t va, void *data)
     struct vm_area *vma = data;
     size_t off = va - vma->s;
     size_t rem = vma->obj.node->siz - vma->obj.foff;
-    vfs_write(vma->obj.node, (void *)va, MIN(PAGE_SIZE, rem),
-              vma->obj.foff + off, &(struct fs_openctx){0});
+    struct fs_openctx octx = { .node = vma->obj.node };
+    vfs_write(&octx, (void *)va, MIN(PAGE_SIZE, rem),
+              vma->obj.foff + off);
 }
 
 void vmm_sync_area(struct vm_sync *vms)
