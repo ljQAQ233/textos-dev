@@ -1,50 +1,24 @@
 #include <textos/errno.h>
 #include <textos/fs.h>
-#include <textos/klib/stack.h>
 #include <textos/mm.h>
-
-/*
- * 挂载点设计:
- *   - base - 如何挂载?
- *     - dir->child = root, root->parent = dir->parent
- *       - 好处: 查找 .. 的时候可以忽略掉挂载点
- *       - 坏处: 语义混乱 root->name 不方便访问
- *       - 妥协: dir->child = parent, root->parent = dir,
- *               物理文件系统驱动不能直接访问其他 node
- *               readdir 如果要访问 ./.. 交给 vfs_getprt / dir_emit_dot.
- *               这里依靠 node 可以直接获取其父节点的前提是 vfs 树上的节点不会随意回收
- *   - overlay - 被覆盖的挂载点下的目录如果被引用?
- *     - stack_t 驱动
- * 细节:
- *   - stat 挂载点 -> 得到的是 伪根目录 而不是 挂载目录
- */
-
-// mount overlay
-typedef struct
-{
-    stack_t chd;
-} mount_t;
+#include <textos/mm/heap.h>
 
 struct vfs_mnt_space *vfs_mnt_space_create()
 {
     struct vfs_mnt_space *sp = malloc(sizeof(struct vfs_mnt_space));
-    sp->mount_point = 0;
-    sp->head = 0;
+    sp->head = NULL;
     return sp;
 }
 
 int vfs_mount(struct vfs_mnt_space *sp, node_t *dir, superblk_t *sb)
 {
-    if (!dir->mount) {
-        dir->mount = malloc(sizeof(mount_t));
-        if (!dir->mount) return -ENOMEM;
-    }
+    struct vfs_mnt_entry *e = malloc(sizeof(*e));
+    if (!e) return -ENOMEM;
+    e->root = sb->root;
+    e->mount_point = dir;
+    e->next = sp->head;
+    sp->head = e;
 
-    mount_t *mnt = dir->mount;
-    stack_push(&mnt->chd, dir->child);
-    dir->child = sb->root;
-    dir->attr |= FSA_MNT;
-    sb->root->parent = dir;
     return 0;
 }
 
@@ -65,13 +39,14 @@ int vfs_mount_to(struct vfs_mnt_space *sp, char *path, superblk_t *sb, int mode)
 
 int vfs_umount(struct vfs_mnt_space *sp, node_t *dir)
 {
-    mount_t *mnt = dir->mount;
-    node_t *root = dir->child;
-    root->parent = root;
-    dir->child = stack_top(&mnt->chd),
-                 stack_pop(&mnt->chd);
-    if (stack_siz(&mnt->chd) == 0)
-        dir->attr &= ~FSA_MNT;
+    struct vfs_mnt_entry **pp = &sp->head;
+    while (*pp && (*pp)->mount_point != dir)
+        pp = &(*pp)->next;
+    if (!*pp) return -EINVAL;
+
+    struct vfs_mnt_entry *e = *pp;
+    *pp = e->next;
+    free(e);
 
     return 0;
 }
@@ -85,14 +60,26 @@ bool vfs_ismount(struct vfs_mnt_space *sp, node_t *n)
      * proc -> /mnt/a/proc
      * what if we access /mnt/b/proc?
      */
-    if (!(n->attr & FSA_MNT)) return false;
-    for (struct vfs_mnt_entry *e = sp->head; e; e = e->next) {
-        if (e->dir == n) return true;
-    }
-    return false;
+    return vfs_mnt_find(sp, n) != NULL;
 }
 
 bool vfs_isaroot(struct vfs_mnt_space *sp, node_t *n)
 {
-    return n->parent == n;
+    return vfs_mnt_find_root(sp, n) != NULL;
+}
+
+struct vfs_mnt_entry *vfs_mnt_find(struct vfs_mnt_space *sp,
+                                   node_t *mount_point)
+{
+    for (struct vfs_mnt_entry *e = sp->head; e; e = e->next)
+        if (e->mount_point == mount_point) return e;
+    return NULL;
+}
+
+struct vfs_mnt_entry *vfs_mnt_find_root(struct vfs_mnt_space *sp,
+                                        node_t *root)
+{
+    for (struct vfs_mnt_entry *e = sp->head; e; e = e->next)
+        if (e->root == root) return e;
+    return NULL;
 }

@@ -94,6 +94,7 @@ __SYSCALL_DEFINE3(int, open, char *, path, int, flgs, int, mode)
     if (flgs & O_DIRECTORY)
     {
         dirctx = malloc(sizeof(dirctx_t));
+        dirctx->space = octx->sp;
         dirctx->stat = ctx_inv;
     }
 

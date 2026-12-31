@@ -14,27 +14,43 @@ int vfs_getpath(struct vfs_mnt_space *sp, node_t *n, char *buf, size_t *size)
         *size = 2;
         return 0;
     }
-    if (vfs_isaroot(sp, n)) n = n->parent;
 
-    node_t *p;
+    node_t *p = n;
     int len = 0;
     int toklen;
-    for (p = n; p != p->parent; p = vfs_getprt(sp, p))
-        len += strlen(p->name) + 1;
+    for (;;) {
+        if (p != p->parent) len += strlen(p->name) + 1;
+        node_t *prt = vfs_getprt(sp, p);
+        if (prt == p) break;
+        p = prt;
+    }
 
-    if (*size < len + 1) {
-        *size = len + 1;
+    int need = len ? len + 1 : 2;
+    if (*size < need) {
+        *size = need;
         return -ERANGE;
+    }
+    if (len == 0) {
+        buf[0] = '/';
+        buf[1] = 0;
+        *size = 2;
+        return 0;
     }
 
     char *end = buf + len;
     *end = 0;
 
-    for (p = n; p != p->parent; p = vfs_getprt(sp, p)) {
-        toklen = strlen(p->name);
-        end -= toklen;
-        memcpy(end, p->name, toklen);
-        *(--end) = '/';
+    p = n;
+    for (;;) {
+        if (p != p->parent) {
+            toklen = strlen(p->name);
+            end -= toklen;
+            memcpy(end, p->name, toklen);
+            *(--end) = '/';
+        }
+        node_t *prt = vfs_getprt(sp, p);
+        if (prt == p) break;
+        p = prt;
     }
     ASSERTK(end == buf);
     *size = len + 1;

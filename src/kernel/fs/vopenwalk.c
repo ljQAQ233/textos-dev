@@ -24,7 +24,8 @@ static int _vfs_open(struct vfs_mnt_space *sp, node_t *dir, node_t **node,
 
     if (vfs_ismount(sp, res)) {
         if (~args & FS_GAINMNT) {
-            res = res->child;
+            struct vfs_mnt_entry *e = vfs_mnt_find(sp, res);
+            res = e->root;
         }
     }
     if (S_ISLNK(res->mode) && !(args & FS_GAINLNK)) {

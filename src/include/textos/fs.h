@@ -273,14 +273,13 @@ int vfs_generic_poll_teardown(struct fs_openctx *octx,
 // mnt.c
 struct vfs_mnt_entry
 {
-    node_t *dir;
+    node_t *root;
+    node_t *mount_point;
     struct vfs_mnt_entry *next;
 };
 
 struct vfs_mnt_space
 {
-    node_t *root;
-    node_t *mount_point;
     struct vfs_mnt_entry *head;
 };
 
@@ -299,6 +298,9 @@ bool vfs_ismount(struct vfs_mnt_space *sp, node_t *n);
  * @brief is n a mounted root of a fs? (excluding vfs' root)
  */
 bool vfs_isaroot(struct vfs_mnt_space *sp, node_t *n);
+
+struct vfs_mnt_entry *vfs_mnt_find(struct vfs_mnt_space *, node_t *mount_point);
+struct vfs_mnt_entry *vfs_mnt_find_root(struct vfs_mnt_space *, node_t *root);
 
 int vfs_drift_cb_dev_open(node_t *this, u64 args);
 int vfs_drift_cb_pipe_open(node_t *this, u64 args);
