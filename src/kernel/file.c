@@ -643,6 +643,7 @@ __SYSCALL_DEFINE3(ssize_t, readlink, char *, path, char *, buf, size_t, bufsize)
 
     ret = vfs_open(&octx);
     if (ret < 0) return ret;
+    if (!S_ISLNK(octx.node->mode)) return -EINVAL;
 
     ret = octx.node->opts->readlink(octx.node, buf, &bufsize);
     return ret;
